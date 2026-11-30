@@ -1,0 +1,451 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+type API struct {
+	docker *Docker
+	sys   *SysMon
+	socks *SockCache
+	cap   *Capture
+	rdns  *RDNS
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func readJSON(r *http.Request, v any) error {
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(v)
+}
+
+func qint(r *http.Request, k string, def int) int {
+	if v, err := strconv.Atoi(r.URL.Query().Get(k)); err == nil {
+		return v
+	}
+	return def
+}
+
+func (a *API) routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/overview", a.overview)
+	mux.HandleFunc("GET /api/procs", a.procs)
+	mux.HandleFunc("GET /api/proc", a.procDetail)
+	mux.HandleFunc("POST /api/proc/signal", a.procSignal)
+	mux.HandleFunc("GET /api/sockets", a.sockets)
+	mux.HandleFunc("GET /api/traffic", a.traffic)
+	mux.HandleFunc("GET /api/flows", a.flows)
+	mux.HandleFunc("GET /api/packets", a.packets)
+	mux.HandleFunc("POST /api/capture", a.captureCtl)
+	mux.HandleFunc("GET /api/packet", func(w http.ResponseWriter, r *http.Request) {
+		seq, _ := strconv.ParseUint(r.URL.Query().Get("seq"), 10, 64)
+		d, err := a.cap.PacketDetail(seq)
+		if err != nil {
+			writeErr(w, 404, err.Error())
+			return
+		}
+		writeJSON(w, d)
+	})
+	mux.HandleFunc("GET /api/flow", func(w http.ResponseWriter, r *http.Request) {
+		d, err := a.cap.FlowDetail(r.URL.Query().Get("key"), a.rdns)
+		if err != nil {
+			writeErr(w, 404, err.Error())
+			return
+		}
+		writeJSON(w, d)
+	})
+	mux.HandleFunc("GET /api/services", a.services)
+	mux.HandleFunc("GET /api/service", a.serviceStatus)
+	mux.HandleFunc("POST /api/service", a.serviceAction)
+	mux.HandleFunc("GET /api/logs", a.logs)
+	mux.HandleFunc("GET /api/logfiles", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, listLogFiles()) })
+	mux.HandleFunc("GET /api/firewall", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, firewall()) })
+	mux.HandleFunc("GET /api/ssh", a.ssh)
+	mux.HandleFunc("GET /api/fail2ban", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Fail2Ban()) })
+	mux.HandleFunc("POST /api/fail2ban", a.f2bAction)
+	mux.HandleFunc("GET /api/docker", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.docker.Overview(a.sys.Procs())) })
+	mux.HandleFunc("POST /api/docker/action", a.dockerAction)
+	mux.HandleFunc("GET /api/docker/inspect", func(w http.ResponseWriter, r *http.Request) {
+		x, err := a.docker.Inspect(r.URL.Query().Get("id"))
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, x)
+	})
+	mux.HandleFunc("GET /api/docker/logs", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		lines, err := a.docker.Logs(q.Get("id"), qint(r, "n", 300), q.Get("since"), q.Get("q"))
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"lines": lines})
+	})
+	mux.HandleFunc("POST /api/docker/exec", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ ID, Cmd string }
+		if err := readJSON(r, &req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		out, code, err := a.docker.Exec(req.ID, req.Cmd)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"output": out, "exitCode": code})
+	})
+	mux.HandleFunc("GET /api/docker/images", func(w http.ResponseWriter, r *http.Request) {
+		im, err := a.docker.Images()
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, im)
+	})
+	mux.HandleFunc("POST /api/docker/image/remove", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ ID string }
+		if err := readJSON(r, &req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := a.docker.RemoveImage(req.ID); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/docker/prune", func(w http.ResponseWriter, r *http.Request) {
+		msg, err := a.docker.PruneImages()
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "message": msg})
+	})
+}
+
+func (a *API) overview(w http.ResponseWriter, r *http.Request) {
+	snap := a.socks.Get(3 * time.Second)
+	var public []Sock
+	for _, s := range snap.Socks {
+		if s.Public {
+			public = append(public, s)
+		}
+	}
+	sort.Slice(public, func(i, j int) bool { return public[i].LPort < public[j].LPort })
+	procs := a.sys.Procs()
+	top := append([]Proc(nil), procs...)
+	sort.Slice(top, func(i, j int) bool { return top[i].CPU > top[j].CPU })
+	if len(top) > 8 {
+		top = top[:8]
+	}
+	topMem := append([]Proc(nil), procs...)
+	sort.Slice(topMem, func(i, j int) bool { return topMem[i].RSS > topMem[j].RSS })
+	if len(topMem) > 8 {
+		topMem = topMem[:8]
+	}
+	sshPort := 0
+	for _, s := range snap.Socks {
+		if !s.Listen || !strings.HasPrefix(s.Proto, "tcp") {
+			continue
+		}
+		// владелец порта с учётом socket activation (systemd → sshd-session)
+		if o, ok := snap.PortProc[portKey(6, uint16(s.LPort))]; ok && strings.HasPrefix(o.Name, "sshd") {
+			sshPort = s.LPort
+			break
+		}
+	}
+	writeJSON(w, map[string]any{
+		"sshPort": sshPort, "sys": a.sys.Snapshot(), "states": snap.States, "public": public,
+		"topCpu": top, "topMem": topMem, "capture": a.cap.Status(false),
+	})
+}
+
+type ProcOut struct {
+	Proc
+	Ports []string `json:"ports"`
+	Conns int      `json:"conns"`
+}
+
+func (a *API) procs(w http.ResponseWriter, r *http.Request) {
+	snap := a.socks.Get(3 * time.Second)
+	procs := a.sys.Procs()
+	out := make([]ProcOut, len(procs))
+	for i, p := range procs {
+		out[i] = ProcOut{Proc: p, Ports: snap.PidListen[p.PID], Conns: snap.PidConns[p.PID]}
+	}
+	writeJSON(w, out)
+}
+
+func (a *API) procDetail(w http.ResponseWriter, r *http.Request) {
+	pid := qint(r, "pid", 0)
+	if pid <= 0 {
+		writeErr(w, 400, "нужен pid")
+		return
+	}
+	dir := fmt.Sprintf("/proc/%d", pid)
+	if _, err := os.Stat(dir); err != nil {
+		writeErr(w, 404, "процесс не найден")
+		return
+	}
+	res := map[string]any{"pid": pid}
+	for _, p := range a.sys.Procs() {
+		if p.PID == pid {
+			res["proc"] = p
+		}
+	}
+	cb, _ := os.ReadFile(dir + "/cmdline")
+	args := strings.Split(strings.TrimRight(string(cb), "\x00"), "\x00")
+	res["cmdline"] = args
+	res["exe"], _ = os.Readlink(dir + "/exe")
+	res["cwd"], _ = os.Readlink(dir + "/cwd")
+	res["cgroup"] = readStr(dir + "/cgroup")
+	var status [][2]string
+	for _, l := range strings.Split(readStr(dir+"/status"), "\n") {
+		if k, v, ok := strings.Cut(l, ":"); ok {
+			status = append(status, [2]string{k, strings.TrimSpace(v)})
+		}
+	}
+	res["status"] = status
+	res["io"] = readKV(dir + "/io")
+	fds, _ := os.ReadDir(dir + "/fd")
+	res["fds"] = len(fds)
+	var children []int
+	for _, p := range a.sys.Procs() {
+		if p.PPID == pid {
+			children = append(children, p.PID)
+		}
+	}
+	res["children"] = children
+	snap := a.socks.Get(2 * time.Second)
+	var socks []Sock
+	for _, s := range snap.Socks {
+		if s.PID == pid {
+			socks = append(socks, s)
+		}
+	}
+	res["sockets"] = socks
+	writeJSON(w, res)
+}
+
+var signals = map[string]syscall.Signal{"TERM": syscall.SIGTERM, "KILL": syscall.SIGKILL, "HUP": syscall.SIGHUP, "INT": syscall.SIGINT, "STOP": syscall.SIGSTOP, "CONT": syscall.SIGCONT, "USR1": syscall.SIGUSR1, "USR2": syscall.SIGUSR2}
+
+func (a *API) procSignal(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PID int    `json:"pid"`
+		Sig string `json:"sig"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	sig, ok := signals[strings.ToUpper(req.Sig)]
+	if !ok {
+		writeErr(w, 400, "неизвестный сигнал")
+		return
+	}
+	if req.PID <= 1 || req.PID == os.Getpid() {
+		writeErr(w, 400, "этому процессу сигнал не отправляем")
+		return
+	}
+	if err := syscall.Kill(req.PID, sig); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+func (a *API) sockets(w http.ResponseWriter, r *http.Request) {
+	snap := a.socks.Get(2 * time.Second)
+	writeJSON(w, map[string]any{"sockets": snap.Socks, "states": snap.States})
+}
+
+func (a *API) traffic(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, a.cap.Status(true))
+}
+
+func (a *API) flows(w http.ResponseWriter, r *http.Request) {
+	m, err := CompileFilter(r.URL.Query().Get("f"))
+	if err != nil {
+		writeErr(w, 400, "фильтр: "+err.Error())
+		return
+	}
+	writeJSON(w, a.cap.Flows(m, r.URL.Query().Get("sort"), qint(r, "limit", 300), a.rdns))
+}
+
+func (a *API) packets(w http.ResponseWriter, r *http.Request) {
+	m, err := CompileFilter(r.URL.Query().Get("f"))
+	if err != nil {
+		writeErr(w, 400, "фильтр: "+err.Error())
+		return
+	}
+	since, _ := strconv.ParseUint(r.URL.Query().Get("since"), 10, 64)
+	pk, last := a.cap.Packets(m, since, qint(r, "limit", 300))
+	if pk == nil {
+		pk = []PktOut{}
+	}
+	writeJSON(w, map[string]any{"packets": pk, "last": last})
+}
+
+func (a *API) captureCtl(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		On    *bool   `json:"on"`
+		Iface *string `json:"iface"`
+		Clear bool    `json:"clear"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	var err error
+	switch {
+	case req.Clear:
+		a.cap.Clear()
+	case req.Iface != nil:
+		err = a.cap.SetIface(*req.Iface)
+	case req.On != nil && *req.On:
+		err = a.cap.Start()
+	case req.On != nil:
+		a.cap.Stop()
+	}
+	st := a.cap.Status(false)
+	saveState(agentState{Capture: st.Running || (err != nil && req.On != nil && *req.On), Iface: st.Iface})
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, st)
+}
+
+func (a *API) services(w http.ResponseWriter, r *http.Request) {
+	list, err := listServices()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, list)
+}
+
+func (a *API) serviceStatus(w http.ResponseWriter, r *http.Request) {
+	unit := r.URL.Query().Get("unit")
+	if !unitRe.MatchString(unit) {
+		writeErr(w, 400, "неверное имя юнита")
+		return
+	}
+	out, err := run(10*time.Second, "systemctl", "status", unit, "--no-pager", "-l", "-n", "40")
+	if out == "" && err != nil {
+		out = err.Error()
+	}
+	writeJSON(w, map[string]string{"status": out})
+}
+
+func (a *API) serviceAction(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Unit   string `json:"unit"`
+		Action string `json:"action"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	switch req.Action {
+	case "start", "stop", "restart", "reload", "enable", "disable":
+	default:
+		writeErr(w, 400, "неизвестное действие")
+		return
+	}
+	if !unitRe.MatchString(req.Unit) {
+		writeErr(w, 400, "неверное имя юнита")
+		return
+	}
+	out, err := run(60*time.Second, "systemctl", req.Action, req.Unit)
+	if err != nil {
+		writeErr(w, 500, strings.TrimSpace(out+"\n"+err.Error()))
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "output": out})
+}
+
+func (a *API) logs(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	n := qint(r, "n", 300)
+	if n < 1 || n > 5000 {
+		n = 300
+	}
+	var lines []string
+	var err error
+	if f := q.Get("file"); f != "" {
+		lines, err = tailFile(f, n, q.Get("q"))
+	} else {
+		lines, err = journal(q.Get("unit"), q.Get("prio"), q.Get("since"), q.Get("q"), n, q.Get("kernel") == "1")
+	}
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"lines": lines})
+}
+
+func (a *API) ssh(w http.ResponseWriter, r *http.Request) {
+	h := qint(r, "hours", 24)
+	if h < 1 || h > 24*30 {
+		h = 24
+	}
+	writeJSON(w, sshReport(h, a.socks.Get(2*time.Second)))
+}
+
+func (a *API) dockerAction(w http.ResponseWriter, r *http.Request) {
+	var req struct{ ID, Action string }
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if err := a.docker.Action(req.ID, req.Action); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+func (a *API) f2bAction(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Action, Jail, IP string
+		Force            bool
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if req.Action == "ban" && !req.Force {
+		for _, s := range a.socks.Get(2 * time.Second).Socks {
+			if strings.HasPrefix(s.Proc, "sshd") && s.State == "ESTABLISHED" && s.Remote == req.IP {
+				writeErr(w, 409, "это IP открытой сейчас SSH-сессии — бан отрежет доступ к серверу (и хабу)")
+				return
+			}
+		}
+	}
+	out, err := F2BAction(req.Action, req.Jail, req.IP)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "output": out})
+}

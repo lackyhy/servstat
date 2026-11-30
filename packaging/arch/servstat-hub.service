@@ -1,0 +1,11 @@
+[Unit]
+Description=servstat hub — SSH-туннели к серверам и дашборд на localhost:9400
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/srvhub -listen 127.0.0.1:9400
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Servstat
+Comment=Мониторинг серверов (значок в трее)
+Exec=/usr/bin/servstat-tray
+Icon=servstat
+Terminal=false
+Categories=System;Monitor;Network;
+X-GNOME-Autostart-enabled=true

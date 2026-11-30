@@ -1,0 +1,49 @@
+# Локальная сборка из исходников servstat:
+#   cd packaging/arch && makepkg -si
+pkgname=servstat
+pkgver=0.4.5
+pkgrel=3
+pkgdesc="Мониторинг серверов: хаб с SSH-туннелями, агенты srvagent, значок в трее"
+arch=('x86_64' 'aarch64')
+license=('custom')
+depends=('openssh' 'xdg-utils')
+makedepends=('go')
+optdepends=(
+  'gnome-shell-extension-appindicator: значок в трее GNOME'
+  'snixembed: значок в окружениях без StatusNotifierItem (старый XEmbed-трей)'
+)
+options=('!debug' '!lto' '!strip')
+source=()
+
+_root() { realpath "$startdir/../.."; }
+
+build() {
+  local root; root="$(_root)"
+  export CGO_ENABLED=0 GOFLAGS="-trimpath -modcacherw"
+  local out="$srcdir/out"; mkdir -p "$out"
+  local ver; ver=$(sed -n 's/^const version = "\(.*\)"/\1/p' "$root/srvagent/main.go")
+
+  # агенты для серверов (встраиваются в хаб)
+  mkdir -p "$srcdir/hub"
+  cp -r "$root/hub/." "$srcdir/hub/"
+  mkdir -p "$srcdir/hub/agents"
+  for a in amd64 arm64; do
+    (cd "$root/srvagent" && GOOS=linux GOARCH=$a go build -ldflags "-s -w" -o "$srcdir/hub/agents/srvagent-linux-$a" .)
+  done
+  echo "$ver" > "$srcdir/hub/agents/VERSION"
+
+  (cd "$srcdir/hub" && go build -ldflags "-s -w" -o "$out/srvhub" .)
+  (cd "$root/tray/desktop" && go build -ldflags "-s -w" -o "$out/servstat-tray" .)
+}
+
+package() {
+  local root; root="$(_root)"
+  install -Dm755 "$srcdir/out/srvhub"         "$pkgdir/usr/bin/srvhub"
+  install -Dm755 "$srcdir/out/servstat-tray"  "$pkgdir/usr/bin/servstat-tray"
+  install -Dm644 "$startdir/servstat-hub.service" "$pkgdir/usr/lib/systemd/user/servstat-hub.service"
+  install -Dm644 "$startdir/servstat-tray.desktop" "$pkgdir/etc/xdg/autostart/servstat-tray.desktop"
+  install -Dm644 "$startdir/servstat-tray.desktop" "$pkgdir/usr/share/applications/servstat-tray.desktop"
+  install -Dm644 "$startdir/servstat.desktop"     "$pkgdir/usr/share/applications/servstat.desktop"
+  install -Dm644 "$startdir/servstat.svg"         "$pkgdir/usr/share/icons/hicolor/scalable/apps/servstat.svg"
+  install -Dm644 "$root/README.md"                "$pkgdir/usr/share/doc/servstat/README.md"
+}

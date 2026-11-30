@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  vet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: srvagent (linux)
+        working-directory: srvagent
+        run: GOOS=linux go vet ./... && GOOS=linux GOARCH=arm64 go build -o /dev/null .
+      - name: srvhub (linux, windows, macos)
+        working-directory: hub
+        run: |
+          for os in linux windows darwin; do GOOS=$os go vet ./...; done
+      - name: servstat-tray (linux, windows)
+        working-directory: tray/desktop
+        run: |
+          for os in linux windows; do GOOS=$os go vet ./...; done

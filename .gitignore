@@ -1,0 +1,8 @@
+.DS_Store
+/build/
+/dist/
+/srvagent/build/
+/hub/agents/srvagent-*
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/*.pkg.tar.*
