@@ -19,6 +19,21 @@ func politeStop(p *os.Process) { p.Signal(syscall.SIGTERM) }
 
 func openBrowser(target string) { exec.Command("xdg-open", target).Start() }
 
+// copyToClipboard — wl-copy (Wayland), xclip или xsel (X11), что найдётся.
+func copyToClipboard(text string) error {
+	for _, c := range [][]string{{"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"xsel", "--clipboard", "--input"}} {
+		if _, err := exec.LookPath(c[0]); err != nil {
+			continue
+		}
+		cmd := exec.Command(c[0], c[1:]...)
+		cmd.Stdin = strings.NewReader(text)
+		if cmd.Run() == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("нет wl-copy, xclip или xsel")
+}
+
 // dbusmenu трактует «_» как мнемонику — экранируем.
 func label(s string) string { return strings.ReplaceAll(s, "_", "__") }
 

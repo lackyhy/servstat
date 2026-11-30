@@ -233,6 +233,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             sub.addItem(.separator())
             sub.addItem(mi("Переподключить туннель", #selector(reconnect(_:)), s.id))
+            sub.addItem(mi("Скопировать конфиг, чтобы поделиться", #selector(copyShare(_:)), s.id))
             if s.outdated { sub.addItem(mi("Обновить агента до \(f.agentVersion)…", #selector(openURL(_:)), "#/s/\(s.id)")) }
             it.submenu = sub
             menu.addItem(it)
@@ -260,6 +261,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let p = s.representedObject as? String, let u = URL(string: webURL + "/" + p) { NSWorkspace.shared.open(u) }
     }
     @objc func reconnect(_ s: NSMenuItem) { if let id = s.representedObject as? String { post("/api/servers/\(id)/reconnect") } }
+    // код servstat:… — без ключей и паролей; получатель вставляет его в «+ Сервер»
+    @objc func copyShare(_ s: NSMenuItem) {
+        guard let id = s.representedObject as? String, let url = URL(string: hubURL + "/api/servers/\(id)/share") else { return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String], let code = obj["code"] else { return }
+            DispatchQueue.main.async {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(code, forType: .string)
+            }
+        }.resume()
+    }
     @objc func setMode(_ s: NSMenuItem) { mode = s.representedObject as? String ?? "net"; renderBar() }
     @objc func restartHub() { hub.stop(); hub.lastStart = .distantPast; hub.ensure() }
     @objc func openLog() { NSWorkspace.shared.open(URL(fileURLWithPath: hub.logPath)) }

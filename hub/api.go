@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -44,6 +45,7 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/update-all", a.updateAll)
 	mux.HandleFunc("GET /api/jobs/{id}", a.job)
 	mux.HandleFunc("GET /api/sshhosts", a.sshHosts)
+	mux.HandleFunc("GET /api/servers/{id}/share", a.share)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": true})
 		go func() {
@@ -289,4 +291,37 @@ func (a *API) proxy(w http.ResponseWriter, r *http.Request) {
 
 func htmlEsc(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
+}
+
+// shareConfig — то, чем можно поделиться: без ключей, паролей и локальных портов.
+type shareConfig struct {
+	V         int      `json:"v"`
+	Name      string   `json:"name"`
+	Host      string   `json:"host"`
+	Port      int      `json:"port,omitempty"`
+	AgentPort int      `json:"agentPort,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
+}
+
+func shareCode(s Server) string {
+	c := shareConfig{V: 1, Name: s.Name, Host: s.Host, Port: s.Port, Tags: s.Tags}
+	if s.AgentPort != 9300 {
+		c.AgentPort = s.AgentPort
+	}
+	b, _ := json.Marshal(c)
+	return "servstat:" + base64.RawURLEncoding.EncodeToString(b)
+}
+
+func (a *API) share(w http.ResponseWriter, r *http.Request) {
+	s, ok := a.m.store.Get(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "сервер не найден")
+		return
+	}
+	code := shareCode(s)
+	writeJSON(w, map[string]string{
+		"code": code,
+		"link": "http://localhost:9400/#/import/" + strings.TrimPrefix(code, "servstat:"),
+		"name": s.Name,
+	})
 }

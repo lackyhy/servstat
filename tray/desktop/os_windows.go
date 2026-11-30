@@ -31,6 +31,14 @@ func openBrowser(target string) {
 	c.Start()
 }
 
+// copyToClipboard — через встроенный clip.exe (код ASCII, кодировка не важна).
+func copyToClipboard(text string) error {
+	c := exec.Command("clip")
+	detach(c)
+	c.Stdin = strings.NewReader(text)
+	return c.Run()
+}
+
 // В меню Windows «&» — мнемоника.
 func label(s string) string { return strings.ReplaceAll(s, "&", "&&") }
 

@@ -243,8 +243,8 @@ var (
 // ---------- меню ----------
 
 type slot struct {
-	root, info, errItem, open, traffic, procs, ports, services, logs, security, reconnect *systray.MenuItem
-	alerts                                                                                []*systray.MenuItem
+	root, info, errItem, open, traffic, procs, ports, services, logs, security, reconnect, share *systray.MenuItem
+	alerts                                                                                       []*systray.MenuItem
 }
 
 type App struct {
@@ -271,6 +271,20 @@ func (a *App) post(path string) {
 	if resp, err := a.client.Do(req); err == nil {
 		resp.Body.Close()
 	}
+}
+
+// copyShare кладёт код сервера в буфер обмена; если не вышло — открывает окно «Поделиться» в хабе.
+func (a *App) copyShare(id string) {
+	resp, err := a.client.Get(hubURL + "/api/servers/" + id + "/share")
+	if err == nil {
+		var r struct{ Code string }
+		err = json.NewDecoder(resp.Body).Decode(&r)
+		resp.Body.Close()
+		if err == nil && r.Code != "" && copyToClipboard(r.Code) == nil {
+			return
+		}
+	}
+	openURL("#/share/" + id)
 }
 
 func (a *App) slotID(i int) string {
@@ -312,6 +326,7 @@ func (a *App) onReady() {
 		s.logs = s.root.AddSubMenuItem("   Логи", "")
 		s.security = s.root.AddSubMenuItem("   Безопасность", "")
 		s.reconnect = s.root.AddSubMenuItem("Переподключить туннель", "")
+		s.share = s.root.AddSubMenuItem("Скопировать конфиг, чтобы поделиться", "код servstat:… без ключей и паролей")
 		s.root.Hide()
 		a.slots = append(a.slots, s)
 		go a.handleSlot(i, s)
@@ -391,6 +406,10 @@ func (a *App) handleSlot(i int, s *slot) {
 		case <-s.reconnect.ClickedCh:
 			if id := a.slotID(i); id != "" {
 				go a.post("/api/servers/" + id + "/reconnect")
+			}
+		case <-s.share.ClickedCh:
+			if id := a.slotID(i); id != "" {
+				go a.copyShare(id)
 			}
 		}
 	}

@@ -169,6 +169,8 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
 <div class="modal" id="m-edit"><div class="dlg">
   <h2 id="ed-title">Добавить сервер</h2>
   <div class="form">
+    <label for="ed-code" id="ed-code-l">Код или ссылка</label><input type="text" id="ed-code" placeholder="вставьте servstat:… — поля заполнятся сами" autocomplete="off" spellcheck="false">
+    <div class="hint" id="ed-code-h" style="display:none"></div>
     <label for="ed-host">SSH-адрес</label><input type="text" id="ed-host" list="sshhosts" placeholder="root@1.2.3.4 или алиас из ~/.ssh/config" autocomplete="off" spellcheck="false">
     <datalist id="sshhosts"></datalist>
     <label for="ed-port">SSH-порт</label><input type="number" id="ed-port" placeholder="22 (или из ssh config)" min="0" max="65535">
@@ -181,6 +183,16 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <div class="hint" id="ed-hint">Нужен вход по ключу без пароля (проверьте: <code>ssh user@host</code>) и root или sudo без пароля. Linux + systemd, amd64 или arm64.</div>
   </div>
   <div class="foot"><button class="btn" data-close>Отмена</button><button class="btn pri" id="ed-save">Добавить</button></div>
+</div></div>
+
+<div class="modal" id="m-share"><div class="dlg">
+  <h2 id="sh-title">Поделиться сервером</h2>
+  <p class="mute" style="margin:0 0 14px;font-size:13px">Внутри только название, адрес, порты и теги — без ключей и паролей. Получатель вставит код в «+ Сервер» у себя в servstat, но подключиться сможет только со своим SSH-доступом к этому серверу.</p>
+  <div class="lbl" style="margin-bottom:6px">Код</div>
+  <textarea id="sh-code" readonly rows="3" style="width:100%;font:12px var(--mono);background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px;resize:none;word-break:break-all"></textarea>
+  <div class="lbl" style="margin:12px 0 6px">Ссылка (откроет форму добавления в чужом servstat)</div>
+  <input type="text" id="sh-link" readonly style="width:100%;font:12px var(--mono)">
+  <div class="foot"><button class="btn" data-close>Закрыть</button><button class="btn" id="sh-copy-link">Скопировать ссылку</button><button class="btn pri" id="sh-copy">Скопировать код</button></div>
 </div></div>
 
 <div class="modal" id="m-job"><div class="dlg" style="width:min(760px,100%)">
@@ -315,6 +327,7 @@ function card(s){
 
 function menuItems(s){
   return `<button onclick="openEdit('${s.id}')">✎ Изменить</button>
+    <button onclick="shareSrv('${s.id}')">⇪ Поделиться конфигом</button>
     <button onclick="reconnect('${s.id}')">↻ Переподключить туннель</button>
     <button onclick="install('${s.id}')">⟳ Установить / обновить агента</button>
     <button onclick="toggleDisabled('${s.id}')">${s.disabled ? '▶ Включить мониторинг' : '⏸ Отключить мониторинг'}</button>
@@ -409,11 +422,60 @@ async function openEdit(id){
   $('#ed-tags').value = s ? (s.tags || []).join(', ') : '';
   $('#ed-aport').value = s ? s.agentPort : 9300;
   $('#ed-inst').checked = !s;
+  $('#ed-code').value = ''; $('#ed-code-h').style.display = 'none';
+  $('#ed-code').style.display = $('#ed-code-l').style.display = s ? 'none' : '';
   $('#m-edit').classList.add('on');
   setTimeout(() => $(s ? '#ed-name' : '#ed-host').focus(), 30);
   if (!hostsLoaded){ hostsLoaded = true; try { const h = await api('/api/sshhosts'); $('#sshhosts').innerHTML = h.map(x => `<option value="${esc(x)}">`).join('') } catch {} }
 }
 $('#addBtn').onclick = () => openEdit();
+
+// ---------- поделиться / импорт ----------
+// код: servstat:<base64url(JSON {v,name,host,port,agentPort,tags})>; ссылка: …/#/import/<base64url>
+function decodeShare(text){
+  text = String(text || '').trim();
+  let b64 = text;
+  const m = text.match(/#\/import\/([A-Za-z0-9_-]+)/);
+  if (m) b64 = m[1];
+  else if (text.startsWith('servstat:')) b64 = text.slice(9);
+  else if (text.startsWith('{')) return JSON.parse(text);
+  b64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const cfg = JSON.parse(new TextDecoder().decode(bytes));
+  if (!cfg || !cfg.host) throw new Error('в коде нет адреса сервера');
+  return cfg;
+}
+function fillFromShare(cfg){
+  $('#ed-host').value = cfg.host || '';
+  $('#ed-port').value = cfg.port || '';
+  $('#ed-name').value = cfg.name || '';
+  $('#ed-tags').value = (cfg.tags || []).join(', ');
+  $('#ed-aport').value = cfg.agentPort || 9300;
+  const dup = (S.fleet?.servers || []).find(x => x.host === cfg.host && (x.port || 0) === (cfg.port || 0));
+  const h = $('#ed-code-h');
+  h.style.display = '';
+  h.innerHTML = dup ? `<span class="warn">Такой сервер уже есть: «${esc(dup.name)}».</span>` : `<span class="ok">Заполнено из кода: ${esc(cfg.name || cfg.host)}.</span> Проверьте поля и нажмите «Добавить».`;
+}
+$('#ed-code').addEventListener('input', e => {
+  const v = e.target.value.trim(); if (!v) { $('#ed-code-h').style.display = 'none'; return }
+  try { fillFromShare(decodeShare(v)) } catch (er) { const h = $('#ed-code-h'); h.style.display = ''; h.innerHTML = '<span class="bad">Код не распознан — нужен servstat:… или ссылка …#/import/…</span>' }
+});
+async function shareSrv(id){
+  try {
+    const r = await api(`/api/servers/${id}/share`);
+    $('#sh-title').textContent = `Поделиться «${r.name}»`;
+    $('#sh-code').value = r.code; $('#sh-link').value = r.link;
+    $('#m-share').classList.add('on');
+    setTimeout(() => $('#sh-code').select(), 30);
+  } catch (e) { toast(e.message, true) }
+}
+async function copyText(el, msg){
+  try { await navigator.clipboard.writeText(el.value) } catch { el.select(); document.execCommand('copy') }
+  toast(msg);
+}
+$('#sh-copy').onclick = () => copyText($('#sh-code'), 'код скопирован');
+$('#sh-copy-link').onclick = () => copyText($('#sh-link'), 'ссылка скопирована');
 $('#ed-save').onclick = async () => {
   const body = {host: $('#ed-host').value.trim(), port: +$('#ed-port').value || 0, name: $('#ed-name').value.trim(), agentPort: +$('#ed-aport').value || 9300, tags: $('#ed-tags').value.split(',').map(t => t.trim()).filter(Boolean)};
   if (!body.host){ toast('укажите SSH-адрес', true); return }
@@ -475,6 +537,7 @@ function renderSrv(){
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);
   if (s.outdated && s.state === 'online') acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">⟳ обновить агента</button>`);
   if (s.state !== 'online') acts.push(`<button class="btn sm" onclick="reconnect('${s.id}')">Переподключить</button>`);
+  acts.push(`<button class="btn sm" onclick="shareSrv('${s.id}')" title="поделиться конфигом">⇪ поделиться</button>`);
   acts.push(`<button class="btn sm" onclick="openEdit('${s.id}')">✎</button>`);
   const html = acts.join(' ');
   if ($('#sv-acts').dataset.h !== html){ $('#sv-acts').innerHTML = html; $('#sv-acts').dataset.h = html }
@@ -502,6 +565,13 @@ function route(){
     document.body.classList.remove('srvmode');
     $('#frame').src = 'about:blank';
     if (h === 'add'){ history.replaceState(null, '', '#/'); openEdit() }
+    const sh = h.match(/^share\/([0-9a-f]+)/);
+    if (sh){ history.replaceState(null, '', '#/'); shareSrv(sh[1]) }
+    const im = h.match(/^import\/([A-Za-z0-9_-]+)/);
+    if (im){
+      history.replaceState(null, '', '#/');
+      openEdit().then(() => { $('#ed-code').value = 'servstat:' + im[1]; $('#ed-code').dispatchEvent(new Event('input')) });
+    }
     renderDash();
   }
 }
