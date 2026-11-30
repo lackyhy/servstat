@@ -28,7 +28,10 @@ servstat/
 | macOS | `servstat-*-macos-arm64.zip` | распаковать, перенести `Servstat.app` в «Программы», открыть |
 | Windows | `servstat-*-windows-amd64.zip` | распаковать в любую папку, запустить `servstat-tray.exe` |
 | Linux | `servstat-*-linux-amd64.tar.gz` | распаковать, запустить `./servstat-tray` |
-| Arch Linux | — | `cd packaging/arch && makepkg -si` |
+| Arch Linux | `servstat-*-x86_64.pkg.tar.zst` | `sudo pacman -U servstat-*.pkg.tar.zst` (или `makepkg -si` в `packaging/arch`) |
+
+В каждом релизе также лежат отдельные бинарники (`srvagent-linux-*` для серверов, `srvhub-*` для всех систем,
+`servstat-tray-*`), готовый пакет для Arch (`servstat-*.pkg.tar.zst`, ставится через `sudo pacman -U`) и `SHA256SUMS`.
 
 Дальше — значок в трее → «Открыть дашборд» (http://localhost:9400) → «+ Сервер».
 

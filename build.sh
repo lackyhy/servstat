@@ -19,12 +19,15 @@ mkdir -p "$OUT" "$DIST" hub/agents
 export CGO_ENABLED=0
 LDF="-s -w"
 
-VER=$(sed -n 's/^const version = "\(.*\)"/\1/p' srvagent/main.go)
-echo "→ srvagent $VER"
+# AGENT_VER — версия агента (встраивается в хаб, по ней хаб понимает, кого обновлять);
+# VER — версия выпуска для имён архивов (в CI берётся из тега: RELEASE_VERSION=0.4.6)
+AGENT_VER=$(sed -n 's/^const version = "\(.*\)"/\1/p' srvagent/main.go)
+VER="${RELEASE_VERSION:-$AGENT_VER}"
+echo "→ srvagent $AGENT_VER"
 for arch in amd64 arm64; do
   (cd srvagent && GOOS=linux GOARCH=$arch go build -trimpath -ldflags "$LDF" -o "$ROOT/hub/agents/srvagent-linux-$arch" .)
 done
-echo "$VER" > hub/agents/VERSION
+echo "$AGENT_VER" > hub/agents/VERSION
 
 echo "→ srvhub"
 build_hub() { # os arch out
@@ -62,6 +65,10 @@ for arch in amd64 arm64; do
   tar -czf "$DIST/servstat-$VER-linux-$arch.tar.gz" -C "$d" servstat
   rm -rf "$d"
 done
+
+# отдельные бинарники — тоже в релиз
+cp hub/agents/srvagent-linux-amd64 hub/agents/srvagent-linux-arm64 "$DIST/"
+for f in "$OUT"/srvhub-*-* "$OUT"/servstat-tray-*; do cp "$f" "$DIST/"; done
 
 if [[ "$(uname)" == "Darwin" ]]; then
   echo "→ Servstat.app"
