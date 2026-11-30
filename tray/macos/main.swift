@@ -240,6 +240,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(mi("Добавить сервер…", #selector(openURL(_:)), "#/add", key: "n"))
+        menu.addItem(mi("Добавить сервер из буфера обмена", #selector(importClipboard)))
 
         let mm = NSMenu()
         for (k, n) in [("net", "Суммарный трафик ↓↑"), ("count", "Серверы на связи"), ("both", "Серверы + трафик"), ("icon", "Только значок")] {
@@ -271,6 +272,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSPasteboard.general.setString(code, forType: .string)
             }
         }.resume()
+    }
+    // один код servstat:… в буфере — сразу заполненная форма; несколько или ни одного — окно импорта
+    @objc func importClipboard() {
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        let re = try? NSRegularExpression(pattern: "(?:servstat:|#/import/)([A-Za-z0-9_-]+)")
+        let found = re?.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } } ?? []
+        let path = found.count == 1 ? "#/import/\(found[0])" : "#/import"
+        if let u = URL(string: webURL + "/" + path) { NSWorkspace.shared.open(u) }
     }
     @objc func setMode(_ s: NSMenuItem) { mode = s.representedObject as? String ?? "net"; renderBar() }
     @objc func restartHub() { hub.stop(); hub.lastStart = .distantPast; hub.ensure() }

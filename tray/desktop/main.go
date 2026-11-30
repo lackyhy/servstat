@@ -336,6 +336,7 @@ func (a *App) onReady() {
 
 	systray.AddSeparator()
 	mAdd := systray.AddMenuItem("Добавить сервер…", "")
+	mImport := systray.AddMenuItem("Импорт серверов…", "вставить коды servstat:…")
 	a.autostart = systray.AddMenuItemCheckbox("Запускать при входе", "", autostartEnabled())
 	mRestart := systray.AddMenuItem("Перезапустить хаб", "")
 	mLog := systray.AddMenuItem("Логи хаба", a.hub.logPath)
@@ -349,6 +350,8 @@ func (a *App) onReady() {
 				openURL("#/")
 			case <-mAdd.ClickedCh:
 				openURL("#/add")
+			case <-mImport.ClickedCh:
+				openURL("#/import")
 			case <-a.autostart.ClickedCh:
 				setAutostart(!autostartEnabled())
 				if autostartEnabled() {

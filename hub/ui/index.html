@@ -133,6 +133,7 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <div class="hstats" id="hstats"></div>
     <span class="sp"></span>
     <button class="btn warn" id="updAll" style="display:none"></button>
+    <button class="btn" id="importBtn" title="добавить серверы по кодам servstat:…">Импорт</button>
     <button class="btn pri" id="addBtn">+ Сервер</button>
   </div>
 </header>
@@ -183,6 +184,15 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <div class="hint" id="ed-hint">Нужен вход по ключу без пароля (проверьте: <code>ssh user@host</code>) и root или sudo без пароля. Linux + systemd, amd64 или arm64.</div>
   </div>
   <div class="foot"><button class="btn" data-close>Отмена</button><button class="btn pri" id="ed-save">Добавить</button></div>
+</div></div>
+
+<div class="modal" id="m-import"><div class="dlg">
+  <h2>Импорт серверов</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:13px">Вставьте один или несколько кодов <code>servstat:…</code> или ссылок <code>…#/import/…</code> — по одному в строке или через пробел. Серверы, которые уже есть в хабе, пропускаются.</p>
+  <textarea id="im-text" rows="5" spellcheck="false" placeholder="servstat:eyJ2Ijox…" style="width:100%;font:12px var(--mono);background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px;resize:vertical"></textarea>
+  <div id="im-list" style="margin:10px 0;font-size:13px"></div>
+  <label class="mono" style="display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" id="im-inst"> сразу установить агента на эти серверы</label>
+  <div class="foot"><button class="btn" data-close>Отмена</button><button class="btn pri" id="im-go" disabled>Импортировать</button></div>
 </div></div>
 
 <div class="modal" id="m-share"><div class="dlg">
@@ -461,6 +471,51 @@ $('#ed-code').addEventListener('input', e => {
   const v = e.target.value.trim(); if (!v) { $('#ed-code-h').style.display = 'none'; return }
   try { fillFromShare(decodeShare(v)) } catch (er) { const h = $('#ed-code-h'); h.style.display = ''; h.innerHTML = '<span class="bad">Код не распознан — нужен servstat:… или ссылка …#/import/…</span>' }
 });
+// ---------- импорт пачкой ----------
+function parseImport(text){
+  const tokens = String(text || '').split(/\s+/).filter(Boolean);
+  const out = [], seen = new Set();
+  for (const tk of tokens){
+    let cfg = null, err = '';
+    try { cfg = decodeShare(tk) } catch (e) { err = 'не распознан' }
+    if (!cfg){ out.push({raw: tk, err}); continue }
+    const key = cfg.host + ':' + (cfg.port || 0) + ':' + (cfg.agentPort || 9300);
+    const dup = (S.fleet?.servers || []).find(x => x.host === cfg.host && (x.port || 0) === (cfg.port || 0) && (x.agentPort || 9300) === (cfg.agentPort || 9300));
+    if (dup) out.push({cfg, skip: `уже есть: «${dup.name}»`});
+    else if (seen.has(key)) out.push({cfg, skip: 'повтор в списке'});
+    else { seen.add(key); out.push({cfg}) }
+  }
+  return out;
+}
+function renderImport(){
+  const items = parseImport($('#im-text').value);
+  const ok = items.filter(i => i.cfg && !i.skip);
+  $('#im-list').innerHTML = items.map(i => i.err
+    ? `<div class="bad">✕ ${esc(i.raw.slice(0, 40))}… — ${i.err}</div>`
+    : `<div class="${i.skip ? 'mute' : 'ok'}">${i.skip ? '−' : '+'} <b>${esc(i.cfg.name || i.cfg.host)}</b> <span class="mute mono">${esc(i.cfg.host)}${i.cfg.port ? ':' + i.cfg.port : ''}</span>${i.skip ? ' — ' + esc(i.skip) : ''}</div>`).join('');
+  $('#im-go').disabled = !ok.length;
+  $('#im-go').textContent = ok.length > 1 ? `Импортировать (${ok.length})` : 'Импортировать';
+}
+function openImport(prefill){
+  $('#im-text').value = prefill || ''; $('#im-inst').checked = false; renderImport();
+  $('#m-import').classList.add('on'); setTimeout(() => $('#im-text').focus(), 30);
+}
+$('#importBtn').onclick = () => openImport();
+$('#im-text').addEventListener('input', renderImport);
+$('#im-go').onclick = async () => {
+  const items = parseImport($('#im-text').value).filter(i => i.cfg && !i.skip), inst = $('#im-inst').checked;
+  const jobs = []; let added = 0, failed = [];
+  for (const {cfg} of items){
+    try {
+      const r = await send('POST', '/api/servers', {name: cfg.name || '', host: cfg.host, port: cfg.port || 0, agentPort: cfg.agentPort || 9300, tags: cfg.tags || [], install: inst});
+      added++; if (r.job) jobs.push([r.job, cfg.name || cfg.host]);
+    } catch (e) { failed.push(`${cfg.name || cfg.host}: ${e.message}`) }
+  }
+  closeModals(); load();
+  if (failed.length) toast('не добавлены: ' + failed.join('; '), true); else toast(`добавлено серверов: ${added}`);
+  if (jobs.length === 1) showJob(jobs[0][0], `Установка агента: ${jobs[0][1]}`);
+};
+
 async function shareSrv(id){
   try {
     const r = await api(`/api/servers/${id}/share`);
@@ -565,6 +620,7 @@ function route(){
     document.body.classList.remove('srvmode');
     $('#frame').src = 'about:blank';
     if (h === 'add'){ history.replaceState(null, '', '#/'); openEdit() }
+    if (h === 'import'){ history.replaceState(null, '', '#/'); openImport() }
     const sh = h.match(/^share\/([0-9a-f]+)/);
     if (sh){ history.replaceState(null, '', '#/'); shareSrv(sh[1]) }
     const im = h.match(/^import\/([A-Za-z0-9_-]+)/);

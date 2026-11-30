@@ -848,7 +848,6 @@ function f2bCell(ip, prefJail){
   return jail ? `<button class="btn xs danger" data-f2b="ban" data-jail="${esc(jail.name)}" data-ip="${esc(ip)}" title="забанить в ${esc(jail.name)}">бан</button>` : '';
 }
 async function f2bDo(action, jail, ip, force){
-  if (!force && !confirm(`${action === 'ban' ? 'Забанить' : 'Разбанить'} ${ip} в jail «${jail}»?`)) return;
   try { await post('api/fail2ban', {action, jail, ip, force: !!force}); toast(`${ip}: ${action === 'ban' ? 'забанен' : 'разбанен'}`) }
   catch (e) {
     if (/SSH-сессии/.test(e.message) && confirm(e.message + '\n\nВсё равно забанить?')) return f2bDo(action, jail, ip, true);
@@ -906,6 +905,7 @@ function renderF2B(){
       <div><div class="sec" style="margin-top:0">Последние баны и разбаны</div><div class="tw mid">${evs}</div></div>
     </div>`;
   $('#f2b-ban').onclick = () => { const ip = $('#f2b-ip').value.trim(); if (ip) f2bDo('ban', $('#f2b-jail').value, ip) };
+  $('#f2b-ip').onkeydown = e => { if (e.key === 'Enter') $('#f2b-ban').click() };
 }
 function renderSecurity(){
   if (S.f2b && S.f2bShown !== S.f2b){ S.f2bShown = S.f2b; renderF2B() }
