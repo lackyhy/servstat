@@ -44,16 +44,16 @@ const (
 )
 
 type Pkt struct {
-	Seq   uint64
-	TS    int64
-	If    int32
-	Dir   uint8
-	Proto uint8
-	Eth   uint16
-	Src   netip.Addr
-	Dst   netip.Addr
-	SP    uint16
-	DP    uint16
+	Seq    uint64
+	TS     int64
+	If     int32
+	Dir    uint8
+	Proto  uint8
+	Eth    uint16
+	Src    netip.Addr
+	Dst    netip.Addr
+	SP     uint16
+	DP     uint16
 	Len    uint32
 	Flags  uint8
 	TSeq   uint32 // TCP sequence
@@ -70,17 +70,17 @@ type FlowKey struct {
 }
 
 type Flow struct {
-	If               int32
-	Dir              uint8 // направление первого пакета-инициатора (in/out/lo)
-	First, Last      int64
-	BIn, BOut        uint64
-	PIn, POut        uint64
-	RIn, ROut        float64
-	pBIn, pBOut      uint64
-	Flags            uint8
-	cliRemote        bool // клиент (инициатор) — удалённая сторона
-	App              *AppInfo
-	dpi              *dpiState
+	If          int32
+	Dir         uint8 // направление первого пакета-инициатора (in/out/lo)
+	First, Last int64
+	BIn, BOut   uint64
+	PIn, POut   uint64
+	RIn, ROut   float64
+	pBIn, pBOut uint64
+	Flags       uint8
+	cliRemote   bool // клиент (инициатор) — удалённая сторона
+	App         *AppInfo
+	dpi         *dpiState
 }
 
 type TSample struct {
@@ -104,14 +104,14 @@ type Capture struct {
 	stopCh  chan struct{}
 	doneCh  chan struct{}
 
-	ring  []Pkt
-	raw   []byte
-	seq   uint64
+	ring      []Pkt
+	raw       []byte
+	seq       uint64
 	dpiActive int
-	flows map[FlowKey]*Flow
-	hist  []TSample
-	cur   TSample
-	proto map[string]uint64
+	flows     map[FlowKey]*Flow
+	hist      []TSample
+	cur       TSample
+	proto     map[string]uint64
 
 	totPkts, totBytes uint64
 	kernPkts, drops   uint64
@@ -124,10 +124,10 @@ type Capture struct {
 func NewCapture(iface string, socks *SockCache) *Capture {
 	c := &Capture{
 		socks: socks, iface: iface,
-		ring:  make([]Pkt, ringPkts),
-		raw:   make([]byte, ringPkts*rawCap),
-		flows: map[FlowKey]*Flow{},
-		proto: map[string]uint64{},
+		ring:   make([]Pkt, ringPkts),
+		raw:    make([]byte, ringPkts*rawCap),
+		flows:  map[FlowKey]*Flow{},
+		proto:  map[string]uint64{},
 		listen: map[uint32]bool{},
 	}
 	c.refreshIfaces()
@@ -728,20 +728,20 @@ func tcpFlagStr(f uint8) string {
 }
 
 type CapStatus struct {
-	Running  bool              `json:"running"`
-	Stopped  int64             `json:"stopped"`
-	Mode     string            `json:"mode"`
-	Err      string            `json:"err"`
-	Iface    string            `json:"iface"`
-	Started  int64             `json:"started"`
-	Pkts     uint64            `json:"pkts"`
-	Bytes    uint64            `json:"bytes"`
-	Kern     uint64            `json:"kernPkts"`
-	Drops    uint64            `json:"drops"`
-	Flows    int               `json:"flows"`
-	Hist     []TSample         `json:"hist"`
-	Proto    map[string]uint64 `json:"proto"`
-	LastSeq  uint64            `json:"lastSeq"`
+	Running bool              `json:"running"`
+	Stopped int64             `json:"stopped"`
+	Mode    string            `json:"mode"`
+	Err     string            `json:"err"`
+	Iface   string            `json:"iface"`
+	Started int64             `json:"started"`
+	Pkts    uint64            `json:"pkts"`
+	Bytes   uint64            `json:"bytes"`
+	Kern    uint64            `json:"kernPkts"`
+	Drops   uint64            `json:"drops"`
+	Flows   int               `json:"flows"`
+	Hist    []TSample         `json:"hist"`
+	Proto   map[string]uint64 `json:"proto"`
+	LastSeq uint64            `json:"lastSeq"`
 }
 
 func (c *Capture) Status(withHist bool) CapStatus {
@@ -763,25 +763,25 @@ type FlowOut struct {
 	Key    string  `json:"key"`
 	Domain string  `json:"domain,omitempty"`
 	L7     string  `json:"l7,omitempty"`
-	Proto string  `json:"proto"`
-	L     string  `json:"l"`
-	LP    uint16  `json:"lp"`
-	R     string  `json:"r"`
-	RP    uint16  `json:"rp"`
-	RName string  `json:"rname,omitempty"`
-	If    string  `json:"if"`
-	Dir   string  `json:"dir"`
-	Proc  string  `json:"proc"`
-	PID   int     `json:"pid"`
-	BIn   uint64  `json:"bin"`
-	BOut  uint64  `json:"bout"`
-	PIn   uint64  `json:"pin"`
-	POut  uint64  `json:"pout"`
-	RIn   float64 `json:"rin"`
-	ROut  float64 `json:"rout"`
-	First int64   `json:"first"`
-	Last  int64   `json:"last"`
-	Flags string  `json:"flags,omitempty"`
+	Proto  string  `json:"proto"`
+	L      string  `json:"l"`
+	LP     uint16  `json:"lp"`
+	R      string  `json:"r"`
+	RP     uint16  `json:"rp"`
+	RName  string  `json:"rname,omitempty"`
+	If     string  `json:"if"`
+	Dir    string  `json:"dir"`
+	Proc   string  `json:"proc"`
+	PID    int     `json:"pid"`
+	BIn    uint64  `json:"bin"`
+	BOut   uint64  `json:"bout"`
+	PIn    uint64  `json:"pin"`
+	POut   uint64  `json:"pout"`
+	RIn    float64 `json:"rin"`
+	ROut   float64 `json:"rout"`
+	First  int64   `json:"first"`
+	Last   int64   `json:"last"`
+	Flags  string  `json:"flags,omitempty"`
 }
 
 type TopItem struct {
@@ -935,16 +935,16 @@ func (c *Capture) Flows(m Matcher, sortBy string, limit int, rd *RDNS) FlowsResp
 }
 
 type PktOut struct {
-	Seq   uint64 `json:"seq"`
-	TS    int64  `json:"ts"`
-	If    string `json:"if"`
-	Dir   string `json:"dir"`
-	Proto string `json:"proto"`
-	Src   string `json:"src"`
-	SP    uint16 `json:"sp"`
-	Dst   string `json:"dst"`
-	DP    uint16 `json:"dp"`
-	Len   uint32 `json:"len"`
+	Seq    uint64 `json:"seq"`
+	TS     int64  `json:"ts"`
+	If     string `json:"if"`
+	Dir    string `json:"dir"`
+	Proto  string `json:"proto"`
+	Src    string `json:"src"`
+	SP     uint16 `json:"sp"`
+	Dst    string `json:"dst"`
+	DP     uint16 `json:"dp"`
+	Len    uint32 `json:"len"`
 	Info   string `json:"info"`
 	Proc   string `json:"proc"`
 	Domain string `json:"domain,omitempty"`

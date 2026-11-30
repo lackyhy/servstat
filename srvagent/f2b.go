@@ -29,17 +29,17 @@ type F2BBan struct {
 }
 
 type F2BJail struct {
-	Name         string   `json:"name"`
-	Source       string   `json:"source"`
-	CurFailed    int      `json:"curFailed"`
-	TotalFailed  int      `json:"totalFailed"`
-	CurBanned    int      `json:"curBanned"`
-	TotalBanned  int      `json:"totalBanned"`
-	BanTime      int      `json:"banTime"`
-	FindTime     int      `json:"findTime"`
-	MaxRetry     int      `json:"maxRetry"`
-	Banned       []F2BBan `json:"banned"`
-	Warnings     []string `json:"warnings,omitempty"`
+	Name        string   `json:"name"`
+	Source      string   `json:"source"`
+	CurFailed   int      `json:"curFailed"`
+	TotalFailed int      `json:"totalFailed"`
+	CurBanned   int      `json:"curBanned"`
+	TotalBanned int      `json:"totalBanned"`
+	BanTime     int      `json:"banTime"`
+	FindTime    int      `json:"findTime"`
+	MaxRetry    int      `json:"maxRetry"`
+	Banned      []F2BBan `json:"banned"`
+	Warnings    []string `json:"warnings,omitempty"`
 }
 
 type F2BEvent struct {

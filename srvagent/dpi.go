@@ -176,14 +176,14 @@ func (r *reasm) contig() int {
 }
 
 type dpiState struct {
-	cli, srv       reasm
-	cliDone        bool
-	srvDone        bool
-	pkts           int
-	quicDCID       []byte
-	quicVer        uint32
-	quicCli        reasm
-	quicSrv        reasm
+	cli, srv reasm
+	cliDone  bool
+	srvDone  bool
+	pkts     int
+	quicDCID []byte
+	quicVer  uint32
+	quicCli  reasm
+	quicSrv  reasm
 }
 
 func newDPI() *dpiState {

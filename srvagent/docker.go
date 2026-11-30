@@ -338,11 +338,11 @@ func (d *Docker) Inspect(id string) (map[string]any, error) {
 		Id, Name, Created, Image, Driver, Platform string
 		RestartCount                               int
 		State                                      struct {
-			Status                                  string
+			Status                                 string
 			Running, Paused, Restarting, OOMKilled bool
-			Pid, ExitCode                           int
-			Error, StartedAt, FinishedAt            string
-			Health                                  *struct {
+			Pid, ExitCode                          int
+			Error, StartedAt, FinishedAt           string
+			Health                                 *struct {
 				Status        string
 				FailingStreak int
 				Log           []struct {

@@ -15,10 +15,10 @@ import (
 
 type API struct {
 	docker *Docker
-	sys   *SysMon
-	socks *SockCache
-	cap   *Capture
-	rdns  *RDNS
+	sys    *SysMon
+	socks  *SockCache
+	cap    *Capture
+	rdns   *RDNS
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -79,6 +79,43 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/firewall", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, firewall()) })
 	mux.HandleFunc("GET /api/ssh", a.ssh)
 	mux.HandleFunc("GET /api/fail2ban", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Fail2Ban()) })
+	mux.HandleFunc("GET /api/tmux", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Tmux()) })
+	mux.HandleFunc("GET /api/tmux/capture", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		out, err := TmuxCapture(q.Get("socket"), q.Get("pane"), qint(r, "lines", 500))
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]string{"text": out})
+	})
+	mux.HandleFunc("POST /api/tmux/send", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Socket, Pane, Text, Key string
+			Enter                   bool
+		}
+		if err := readJSON(r, &req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := TmuxSend(req.Socket, req.Pane, req.Text, req.Key, req.Enter); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/tmux/action", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Action, Socket, Target, Name, Cmd string }
+		if err := readJSON(r, &req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := TmuxAction(req.Action, req.Socket, req.Target, req.Name, req.Cmd); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("POST /api/fail2ban", a.f2bAction)
 	mux.HandleFunc("GET /api/docker", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.docker.Overview(a.sys.Procs())) })
 	mux.HandleFunc("POST /api/docker/action", a.dockerAction)

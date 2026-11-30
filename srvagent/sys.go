@@ -279,7 +279,9 @@ func (s *SysMon) sample() {
 		s.prevNet[st.Name] = st
 		snap.Ifaces = append(snap.Ifaces, st)
 	}
-	sort.Slice(snap.Ifaces, func(i, j int) bool { return snap.Ifaces[i].RxBytes+snap.Ifaces[i].TxBytes > snap.Ifaces[j].RxBytes+snap.Ifaces[j].TxBytes })
+	sort.Slice(snap.Ifaces, func(i, j int) bool {
+		return snap.Ifaces[i].RxBytes+snap.Ifaces[i].TxBytes > snap.Ifaces[j].RxBytes+snap.Ifaces[j].TxBytes
+	})
 
 	// Диски
 	var drSum, dwSum float64
