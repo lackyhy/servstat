@@ -1475,6 +1475,13 @@ function renderFiles(){
     {k:'t', t:'Изменён', f: e => `<span class="mute" title="${new Date(e.mtime).toLocaleString('ru-RU')}">${fAgo(e.mtime)}</span>`, s: e => e.mtime},
     {k:'a', t:'', f: e => `<span style="white-space:nowrap">${isDir(e) ? '' : `<a class="ibtn" href="api/fs/download?path=${encodeURIComponent(fsJoin(r.path, e.name))}" title="скачать" download>⇩</a>`}<button class="ibtn" data-fsren="${esc(e.name)}" title="переименовать">✎</button><button class="ibtn" data-fsdel="${esc(e.name)}" data-fsdir="${isDir(e) && e.type !== 'link' ? 1 : ''}" title="удалить">✕</button></span>`},
   ], es, {row: e => `class="click ${isDir(e) ? 'dir' : ''}" data-fsname="${esc(e.name)}" data-fsd="${isDir(e) ? 1 : ''}"`, empty: 'пусто', keep: !sorts['fs-t']});
+  // «..» — всегда первой строкой, на уровень выше
+  if (r.path !== '/'){
+    const up = `<tr class="click dir" data-fsup title="на уровень выше: ${esc(fsParent(r.path))}"><td class="nm">..</td><td colspan="5"></td></tr>`;
+    const t = $('#fs-tbl');
+    if (t.querySelector('tbody')) t.querySelector('tbody').insertAdjacentHTML('afterbegin', up);
+    else t.insertAdjacentHTML('beforeend', `<table><tbody>${up}</tbody></table>`);
+  }
 }
 document.addEventListener('click', async e => {
   if (S.tab !== 'files') return;
@@ -1485,6 +1492,7 @@ document.addEventListener('click', async e => {
     if (!confirm(dir ? `Удалить каталог ${p} со всем содержимым?` : `Удалить ${p}?\\n\\nКопия файла останется в /var/lib/srvagent/backups.`)) return;
     try { await post('api/fs/op', {op: 'delete', path: p, recursive: dir}); toast('удалено'); fsGo(S.fs.path) } catch (er) { toast(er.message, true) } return }
   if (e.target.closest('a,button')) return;
+  if (e.target.closest('[data-fsup]')){ fsGo(fsParent(S.fs.path)); return }
   const row = e.target.closest('[data-fsname]'); if (!row) return;
   const p = fsJoin(S.fs.path, row.dataset.fsname);
   row.dataset.fsd ? fsGo(p) : fsOpen(p);
