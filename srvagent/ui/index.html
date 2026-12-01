@@ -171,6 +171,9 @@ body.showpriv #privBtn .off{display:none}
 .hbars{display:flex;align-items:flex-end;gap:2px;height:80px}
 .hbars i{flex:1;background:var(--bad);opacity:.75;min-height:1px;border-radius:2px 2px 0 0}
 .hbars.f2 i{background:var(--warn)}
+.hbars,.ubars{cursor:crosshair}
+.hbars i.hov,.ubars i.hov{opacity:1;filter:brightness(1.35);box-shadow:0 0 0 1px var(--text)}
+#bartip{position:fixed;z-index:70;pointer-events:none;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12px var(--mono);white-space:nowrap;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .alertbox{border:1px solid rgba(255,99,99,.45);background:rgba(255,99,99,.07);color:var(--text);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px}
 .alertbox b{color:var(--bad)}
 details summary{cursor:pointer;color:var(--mute);margin:6px 0}
@@ -1746,6 +1749,32 @@ function termConnect(){
 $('#tm-re').onclick = () => { if (S.term){ S.term.t.reset(); termConnect() } else termOpen() };
 $('#tm-tmux').onchange = e => { store.set('termTmux', e.target.checked); if (S.term && confirm('Переподключиться с новым режимом? Текущий сеанс оболочки закроется' + (e.target.checked ? '' : ' (tmux-сессия останется)') + '.')){ S.term.t.reset(); termConnect() } };
 $('#tm-fs').onchange = e => { store.set('termFs', e.target.value); if (S.term){ S.term.t.options.fontSize = +e.target.value; S.term.fit.fit() } };
+
+// ---------- подсказки у столбиков (баны, SSH-атаки, трафик по дням) ----------
+// срабатывают по всей высоте графика: столбик выбирается по горизонтали, даже если он нулевой
+(() => {
+  const tip = document.createElement('div'); tip.id = 'bartip'; document.body.appendChild(tip);
+  let cur = null;
+  const hide = () => { tip.style.display = 'none'; cur?.classList.remove('hov'); cur = null };
+  document.addEventListener('mousemove', e => {
+    const box = e.target.closest('.hbars, .ubars');
+    if (!box || !box.children.length){ if (cur) hide(); return }
+    const bars = [...box.children], r = box.getBoundingClientRect();
+    // ближайший столбик по X
+    let best = bars[0], bd = Infinity;
+    for (const b of bars){ const br = b.getBoundingClientRect(), c = br.left + br.width / 2, d = Math.abs(e.clientX - c); if (d < bd){ bd = d; best = b } }
+    if (best.title){ best.dataset.tip = best.title; best.removeAttribute('title') } // без медленной системной подсказки
+    if (cur !== best){ cur?.classList.remove('hov'); cur = best; cur.classList.add('hov') }
+    tip.textContent = best.dataset.tip || '';
+    tip.style.display = tip.textContent ? 'block' : 'none';
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = e.clientX + 14, y = r.top - th - 8;
+    if (x + tw > innerWidth - 8) x = e.clientX - tw - 14;
+    if (y < 4) y = r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  });
+  document.addEventListener('scroll', hide, true);
+})();
 
 // ---------- drawer, сегменты, вкладки ----------
 function drawer(title, body){ if (S.edDirty && !confirm('В файле есть несохранённые изменения. Закрыть без сохранения?')) return; S.edDirty = false; clearInterval(S.drTimer); S.drTimer = null; $('#dr-t').textContent = title; $('#dr-b').innerHTML = body; $('#drawer').classList.add('on') }
