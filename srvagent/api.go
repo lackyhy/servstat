@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
@@ -333,7 +334,7 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		"sshPort": sshPort, "sys": a.sys.Snapshot(), "states": snap.States, "public": public,
 		"topCpu": top, "topMem": topMem, "capture": a.cap.Status(false),
 		"usage": hist.Days(62), "certs": map[string]any{"warn": certs.Warn, "minDays": certs.MinDays, "minName": certs.MinName, "n": len(certs.Certs)},
-		"xray": xs, "ipinfo": ipi, "domains": doms,
+		"xray": xs, "ipinfo": ipi, "domains": doms, "features": features(xr.Found),
 	})
 }
 
@@ -606,4 +607,12 @@ func (a *API) f2bAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "output": out})
+}
+
+// features — что есть на сервере: от этого зависит, какие вкладки показывать.
+func features(xray bool) map[string]bool {
+	_, xui := os.Stat(xuiBin)
+	_, tm := exec.LookPath("tmux")
+	_, dk := os.Stat("/var/run/docker.sock")
+	return map[string]bool{"xui": xui == nil, "tmux": tm == nil, "docker": dk == nil, "xray": xray}
 }

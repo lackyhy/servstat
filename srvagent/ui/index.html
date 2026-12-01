@@ -32,6 +32,7 @@ nav.tabs button:hover{color:var(--text)}
 nav.tabs button.on{color:var(--text);border-bottom-color:var(--acc)}
 main{padding:16px;max-width:1700px;margin:0 auto}
 .tab{display:none}.tab.on{display:block}
+[hidden]{display:none!important}
 .grid{display:grid;gap:12px}
 .g-kpi{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
@@ -204,10 +205,10 @@ pre.hex{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <button data-tab="ports">Порты</button>
     <button data-tab="traffic">Трафик</button>
     <button data-tab="services">Сервисы</button>
-    <button data-tab="containers">Контейнеры</button>
-    <button data-tab="tmux">tmux</button>
-    <button data-tab="xray">Xray</button>
-    <button data-tab="xui">3x-ui</button>
+    <button data-tab="containers" data-feat="docker" hidden>Контейнеры</button>
+    <button data-tab="tmux" data-feat="tmux" hidden>tmux</button>
+    <button data-tab="xray" data-feat="xray" hidden>Xray</button>
+    <button data-tab="xui" data-feat="xui" hidden>3x-ui</button>
     <button data-tab="files">Файлы</button>
     <button data-tab="term">Терминал</button>
     <button data-tab="logs">Логи</button>
@@ -1794,6 +1795,13 @@ function setTab(t){
   refreshNow();
 }
 
+// вкладки только для того, что есть на сервере (docker, tmux, xray, 3x-ui)
+function applyFeatures(f){
+  if (!f) return;
+  $$('#tabs [data-feat]').forEach(b => { b.hidden = !f[b.dataset.feat] });
+  const cur = $(`#tabs [data-tab="${S.tab}"]`);
+  if (cur && cur.hidden) setTab('overview');
+}
 function render(){
   renderHeader();
   switch (S.tab){
@@ -1815,7 +1823,7 @@ function render(){
 let loadT = 0, svcT = 0, imgT = 0, f2bT = Date.now();
 async function load(){
   const tab = S.tab, jobs = [];
-  jobs.push(api('api/overview').then(d => S.ov = d));
+  jobs.push(api('api/overview').then(d => { S.ov = d; applyFeatures(d.features) }));
   if (tab === 'procs') jobs.push(api('api/procs').then(d => S.procs = d));
   if (tab === 'ports') jobs.push(api('api/sockets').then(d => { S.socks = d.sockets || []; S.states = d.states || {} }));
   if (tab === 'traffic'){

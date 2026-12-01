@@ -529,7 +529,12 @@ function renderTable(sv){
       <td class="${s.outdated ? 'warn' : 'mute'}">${esc(x.version || '')}</td>
       <td>${(s.alerts || []).map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ')}</td></tr>`;
   };
-  $('#list').innerHTML = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP${eyeBtn()}</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
+  // прокрутку таблицы (вбок и вниз) не сбрасываем при обновлении; без изменений — не перерисовываем
+  const prevTw = $('#list .card.tw'), sl = prevTw ? prevTw.scrollLeft : 0, st = prevTw ? prevTw.scrollTop : 0;
+  const tblHtml = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP${eyeBtn()}</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
+  if ($('#list').dataset.h === tblHtml && prevTw) return;
+  $('#list').innerHTML = tblHtml; $('#list').dataset.h = tblHtml;
+  const tw = $('#list .card.tw'); if (tw){ tw.scrollLeft = sl; tw.scrollTop = st }
 }
 
 function drawSpark(cv, x){
