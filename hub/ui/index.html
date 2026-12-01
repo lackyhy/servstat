@@ -533,7 +533,19 @@ function renderTable(sv){
   const prevTw = $('#list .card.tw'), sl = prevTw ? prevTw.scrollLeft : 0, st = prevTw ? prevTw.scrollTop : 0;
   const tblHtml = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP${eyeBtn()}</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
   if ($('#list').dataset.h === tblHtml && prevTw) return;
-  $('#list').innerHTML = tblHtml; $('#list').dataset.h = tblHtml;
+  $('#list').dataset.h = tblHtml;
+  // контейнер с полосой прокрутки не пересоздаём — меняем только содержимое таблицы,
+  // иначе прокрутка и перетаскивание ползунка сбрасываются при каждом обновлении
+  const prevTbl = prevTw && prevTw.querySelector('table');
+  if (prevTbl){
+    const tmp = document.createElement('div'); tmp.innerHTML = tblHtml;
+    const nt = tmp.querySelector('table');
+    if (prevTbl.tHead.innerHTML !== nt.tHead.innerHTML) prevTbl.tHead.innerHTML = nt.tHead.innerHTML;
+    prevTbl.tBodies[0].innerHTML = nt.tBodies[0].innerHTML;
+    if (prevTw.scrollLeft !== sl) prevTw.scrollLeft = sl;
+    return;
+  }
+  $('#list').innerHTML = tblHtml;
   const tw = $('#list .card.tw'); if (tw){ tw.scrollLeft = sl; tw.scrollTop = st }
 }
 
