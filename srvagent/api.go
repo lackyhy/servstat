@@ -62,6 +62,33 @@ func (a *API) routes(mux *http.ServeMux) {
 		l, busy := IPInfos(r.URL.Query().Get("force") == "1")
 		writeJSON(w, map[string]any{"ips": l, "checking": busy})
 	})
+	mux.HandleFunc("GET /api/xui", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, XUI(a.socks.Get(3*time.Second), a.sys.Procs()))
+	})
+	mux.HandleFunc("GET /api/xui/logs", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"text": XUILogs(qint(r, "n", 300))})
+	})
+	mux.HandleFunc("POST /api/xui/action", func(w http.ResponseWriter, r *http.Request) {
+		var q XUIReq
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&q); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		j, err := XUIAction(q, a.socks.Get(3*time.Second), a.sys.Procs())
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"job": j.ID})
+	})
+	mux.HandleFunc("GET /api/jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		j, ok := GetJob(r.PathValue("id"))
+		if !ok {
+			writeErr(w, 404, "задание не найдено")
+			return
+		}
+		writeJSON(w, j)
+	})
 	mux.HandleFunc("GET /api/domains", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Domains(r.URL.Query().Get("force") == "1")) })
 	mux.HandleFunc("GET /api/xray", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Xray(a.socks.Get(3*time.Second))) })
 	mux.HandleFunc("GET /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
