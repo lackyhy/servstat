@@ -19,12 +19,15 @@ type Sock struct {
 	State  string `json:"state"`
 	Listen bool   `json:"listen"`
 	Public bool   `json:"public"`
-	PID    int    `json:"pid"`
-	Proc   string `json:"proc"`
-	User   string `json:"user"`
-	TxQ    uint64 `json:"txq"`
-	RxQ    uint64 `json:"rxq"`
-	inode  uint64
+	// временный UDP-сокет на эфемерном порту (xray/sing-box держат такой на каждый UDP-поток клиента):
+	// не открытый сервис, а исходящий сеанс — в «открытые наружу» не считаем
+	Ephemeral bool   `json:"ephemeral,omitempty"`
+	PID       int    `json:"pid"`
+	Proc      string `json:"proc"`
+	User      string `json:"user"`
+	TxQ       uint64 `json:"txq"`
+	RxQ       uint64 `json:"rxq"`
+	inode     uint64
 }
 
 type PortOwner struct {
@@ -168,7 +171,53 @@ func buildSockSnap() *SockSnap {
 			s.Socks = append(s.Socks, sk)
 		}
 	}
+	markEphemeralUDP(s)
 	return s
+}
+
+var ephLo, ephHi = func() (int, int) {
+	f := strings.Fields(readStr("/proc/sys/net/ipv4/ip_local_port_range"))
+	if len(f) == 2 {
+		return atoi(f[0]), atoi(f[1])
+	}
+	return 32768, 60999
+}()
+
+// markEphemeralUDP: несвязанные UDP-сокеты на эфемерных портах у процесса, у которого их 4 и больше, —
+// это сеансы UDP-проксирования, а не слушающие сервисы. Одиночные (WireGuard 51820, hysteria на высоком порту) остаются.
+func markEphemeralUDP(s *SockSnap) {
+	cnt := map[int]int{}
+	isEph := func(k *Sock) bool {
+		return strings.HasPrefix(k.Proto, "udp") && k.Listen && k.PID != 0 && k.LPort >= ephLo && k.LPort <= ephHi
+	}
+	for i := range s.Socks {
+		if isEph(&s.Socks[i]) {
+			cnt[s.Socks[i].PID]++
+		}
+	}
+	for i := range s.Socks {
+		k := &s.Socks[i]
+		if !isEph(k) || cnt[k.PID] < 4 {
+			continue
+		}
+		k.Listen, k.Public, k.Ephemeral, k.State = false, false, true, "UDP-сеанс"
+		key := portKey(17, uint16(k.LPort))
+		delete(s.ListenKeys, key)
+		if o, ok := s.PortProc[key]; ok && o.PID == k.PID {
+			delete(s.PortProc, key)
+		}
+		tag := "udp/" + strconv.Itoa(k.LPort)
+		l := s.PidListen[k.PID][:0]
+		for _, x := range s.PidListen[k.PID] {
+			if x != tag {
+				l = append(l, x)
+			}
+		}
+		s.PidListen[k.PID] = l
+		s.PidConns[k.PID]++
+		s.States[strings.TrimSuffix(k.Proto, "6")+":UNCONN"]--
+		s.States[strings.TrimSuffix(k.Proto, "6")+":UDP-сеанс"]++
+	}
 }
 
 func appendUniq(xs []string, v string) []string {
