@@ -248,6 +248,7 @@ func (s *SysMon) sample() {
 
 	// Сеть
 	var rxSum, txSum float64
+	var dRx, dTx uint64 // байты на внешних интерфейсах с прошлого замера — для учёта трафика по дням
 	netNow := readNetDev()
 	ifs, _ := net.Interfaces()
 	ifInfo := map[string]net.Interface{}
@@ -262,6 +263,9 @@ func (s *SysMon) sample() {
 			st.TxPps = float64(st.txPkts-p.txPkts) / dt
 			if st.RxBytes < p.RxBytes || st.TxBytes < p.TxBytes {
 				st.RxRate, st.TxRate = 0, 0
+			} else if countedIf(st.Name) {
+				dRx += st.RxBytes - p.RxBytes
+				dTx += st.TxBytes - p.TxBytes
 			}
 		}
 		if ii, ok := ifInfo[st.Name]; ok {
@@ -328,6 +332,9 @@ func (s *SysMon) sample() {
 	}
 	s.mu.Unlock()
 	s.prevT = now
+	if !first {
+		hist.addSample(smp, dRx, dTx)
+	}
 }
 
 func osName() string {

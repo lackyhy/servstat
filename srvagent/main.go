@@ -8,14 +8,17 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 )
 
 //go:embed ui/index.html
 var indexHTML []byte
 
-const version = "0.4.7"
+const version = "0.5.0"
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9300", "адрес веб-интерфейса (держите на 127.0.0.1 и ходите через SSH-туннель)")
@@ -41,6 +44,14 @@ func main() {
 	}
 	sys := NewSysMon()
 	go sys.Run()
+	go hist.SaveLoop()
+	go func() { // сохранить историю при остановке (обновление агента, перезагрузка)
+		c := make(chan os.Signal, 1)
+		signal.Notify(c, syscall.SIGTERM, syscall.SIGINT)
+		<-c
+		hist.Save()
+		os.Exit(0)
+	}()
 	socks := NewSockCache()
 	// выбор пользователя (захват выкл., интерфейс) переживает перезапуски и обновления агента
 	startCap := !*nocap
@@ -61,6 +72,17 @@ func main() {
 	}
 
 	a := &API{docker: NewDocker(), sys: sys, socks: socks, cap: capt, rdns: NewRDNS()}
+	// фон: xray (учёт трафика клиентов по дням идёт, даже когда панель никто не открывает),
+	// сертификаты (раз в 10 мин — внутри кэш) и сведения об IP (раз в 6 ч)
+	go func() {
+		time.Sleep(5 * time.Second)
+		for {
+			Xray(socks.Get(3 * time.Second))
+			Certs(false)
+			IPInfos(false)
+			time.Sleep(60 * time.Second)
+		}
+	}()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

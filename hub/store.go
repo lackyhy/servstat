@@ -23,6 +23,11 @@ type Server struct {
 	Tags      []string `json:"tags"`
 	Added     int64    `json:"added"`
 	Disabled  bool     `json:"disabled"`
+
+	// лимит трафика тарифа VPS
+	TrafficLimitGB  float64 `json:"trafficLimitGb,omitempty"`  // 0 — без лимита
+	TrafficResetDay int     `json:"trafficResetDay,omitempty"` // число месяца, когда тариф обнуляет счётчик (0 = 1-е)
+	TrafficMode     string  `json:"trafficMode,omitempty"`     // что считает хостер: sum (приём+отдача), out, in, max
 }
 
 type Store struct {
@@ -129,6 +134,17 @@ func normalize(x *Server) error {
 	}
 	if x.AgentPort < 1 || x.AgentPort > 65535 {
 		return errors.New("неверный порт агента")
+	}
+	if x.TrafficLimitGB < 0 || x.TrafficLimitGB > 1e7 {
+		return errors.New("неверный лимит трафика")
+	}
+	if x.TrafficResetDay < 0 || x.TrafficResetDay > 31 {
+		return errors.New("день сброса трафика: 1–31")
+	}
+	switch x.TrafficMode {
+	case "", "sum", "out", "in", "max":
+	default:
+		return errors.New("неверный режим учёта трафика")
 	}
 	if x.Name == "" {
 		x.Name = x.Host

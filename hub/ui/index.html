@@ -124,6 +124,65 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 14px;z-index:60;display:none;max-width:90vw}
 #toast.bad{border-color:var(--bad);color:var(--bad)}
 .kbd{font:11px var(--mono);color:var(--dim)}
+/* адреса серверов размыты по умолчанию: видно при наведении или кнопкой-глазом в шапке */
+.priv{filter:blur(5px);transition:filter .15s}
+.priv:hover{filter:none}
+body.showpriv .priv{filter:none}
+#privBtn svg{width:16px;height:16px;display:block}
+#privBtn .on{display:none}
+body.showpriv #privBtn .on{display:block}
+body.showpriv #privBtn .off{display:none}
+/* трафик тарифа, пинг, xray */
+.tr{font:12px var(--mono);color:var(--mute);display:grid;gap:4px}
+.tr .tbar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;position:relative}
+.tr .tbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ok)}
+.tr .tbar i.w{background:var(--warn)}.tr .tbar i.b{background:var(--bad)}
+.tr .tbar s{position:absolute;top:0;bottom:0;width:2px;background:var(--text);opacity:.5}
+.tr b{color:var(--text);font-weight:600}
+.pingl{cursor:pointer}
+.pingl:hover{color:var(--acc)}
+#pg-ch{height:220px;position:relative}
+#pg-ch canvas{width:100%;height:100%;display:block}
+/* бэкапы */
+.bk{display:grid;grid-template-columns:260px 1fr;gap:12px;min-height:420px}
+@media (max-width:760px){.bk{grid-template-columns:1fr}}
+.bk-v{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.bk-v button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 10px;color:var(--text);cursor:pointer;font-size:12px}
+.bk-v button.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--acc)}
+.bk-v button .m{color:var(--mute);font:11px var(--mono)}
+.bk-f{max-height:62vh;overflow:auto;font:12px var(--mono)}
+.bk-f div{padding:3px 6px;cursor:pointer;border-radius:4px;display:flex;gap:8px}
+.bk-f div:hover{background:var(--panel2)}
+.bk-f .a{color:var(--ok)}.bk-f .c{color:var(--warn)}.bk-f .r{color:var(--bad);text-decoration:line-through}
+pre.diff{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);border-radius:6px;max-height:62vh;overflow:auto;font:12px/1.5 var(--mono);white-space:pre}
+pre.diff .add{color:var(--ok);background:rgba(69,192,138,.08);display:block}
+pre.diff .del{color:var(--bad);background:rgba(240,90,90,.08);display:block}
+pre.diff .hunk{color:var(--acc);display:block}
+/* IP-адреса сервера */
+.ips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ip{font:11px var(--mono);padding:1px 6px;border-radius:4px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:copy;white-space:nowrap}
+.ip:hover{border-color:var(--acc)}
+.ip:hover .priv{filter:none}
+.ip.in{color:var(--mute);border-style:dashed}
+.ip .if{color:var(--dim);margin-left:4px}
+.ip.more{cursor:default;color:var(--mute)}
+#sv-ips{display:inline-flex;margin:0 0 0 6px;vertical-align:middle}
+/* лог подключения */
+#lg-out{max-height:62vh;min-height:40vh;white-space:pre-wrap;font:12px/1.55 var(--mono)}
+#lg-out .r{display:flex;gap:10px}
+#lg-out .r>.t{color:var(--dim);flex:none}
+#lg-out .r>.s{color:var(--mute);flex:none;width:56px;overflow:hidden;text-overflow:ellipsis}
+#lg-out .r>.m{flex:1;min-width:0;word-break:break-word}
+#lg-out .r.err .m{color:var(--bad)}
+#lg-out .r.warn .m{color:var(--warn)}
+#lg-out .r.ok .m{color:var(--ok)}
+#lg-out .r.debug .m{color:var(--dim)}
+#lg-out .r.hint{background:rgba(90,169,255,.08);border-radius:4px;margin:2px 0}
+#lg-out .r.hint .m{color:var(--acc)}
+#lg-out .r.hint .m::before{content:"→ "}
+#lg-out .r.info .m{color:var(--text)}
+#lg-out .cnt{color:var(--mute);margin-left:6px}
+#lg-out.nodebug .r.debug{display:none}
 </style>
 </head>
 <body>
@@ -133,6 +192,7 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <div class="hstats" id="hstats"></div>
     <span class="sp"></span>
     <button class="btn warn" id="updAll" style="display:none"></button>
+    <button class="btn" id="privBtn" title="показать / скрыть адреса серверов"><svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
     <button class="btn" id="importBtn" title="добавить серверы по кодам servstat:…">Импорт</button>
     <button class="btn pri" id="addBtn">+ Сервер</button>
   </div>
@@ -141,7 +201,7 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
 <main>
   <section id="dash">
     <div class="tools">
-      <input type="search" id="q" placeholder="поиск: имя, адрес, ОС, тег…" style="width:280px">
+      <input type="search" id="q" placeholder="поиск: имя, адрес, IP, ОС, тег…" style="width:280px">
       <div id="tagchips" class="tags"></div>
       <span class="sp"></span>
       <select id="sort">
@@ -158,7 +218,7 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
       <a class="btn ghost" href="#/">← Все серверы</a>
       <span class="dot" id="sv-dot" style="margin-top:0"></span>
       <select id="sv-sel"></select>
-      <span class="mute mono" id="sv-sub"></span>
+      <span class="mute mono" id="sv-sub"></span><span class="ips" id="sv-ips"></span>
       <span class="sp"></span>
       <span id="sv-acts"></span>
       <a class="btn sm" id="sv-newtab" target="_blank" rel="noopener">↗ в отдельной вкладке</a>
@@ -179,6 +239,9 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <label for="ed-tags">Теги</label><input type="text" id="ed-tags" placeholder="через запятую: prod, vpn, de">
     <label for="ed-aport">Порт агента</label><input type="number" id="ed-aport" value="9300" min="1" max="65535">
     <div class="hint">Агент слушает только 127.0.0.1 на сервере; хаб ходит к нему через SSH-туннель.</div>
+    <label for="ed-tlim">Лимит трафика</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="number" id="ed-tlim" min="0" step="any" placeholder="без лимита" style="width:120px"><span class="mute">ГБ в месяц, сброс</span><input type="number" id="ed-tday" min="1" max="31" placeholder="1" style="width:64px"><span class="mute">числа</span></div>
+    <label for="ed-tmode">Хостер считает</label><select id="ed-tmode"><option value="sum">приём + отдача</option><option value="out">только отдачу (исходящий)</option><option value="in">только приём (входящий)</option><option value="max">большее из двух</option></select>
+    <div class="hint">Лимит в десятичных ГБ (1 ТБ = 1000 ГБ), как у хостеров. Трафик считает агент по внешним интерфейсам — с момента его обновления.</div>
     <label id="ed-inst-l">Установка</label>
     <label class="mono" style="color:var(--text);display:flex;gap:8px;align-items:center" id="ed-inst-w"><input type="checkbox" id="ed-inst" checked> установить / обновить агента сейчас</label>
     <div class="hint" id="ed-hint">Нужен вход по ключу без пароля (проверьте: <code>ssh user@host</code>) и root или sudo без пароля. Linux + systemd, amd64 или arm64.</div>
@@ -211,6 +274,38 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
   <div class="foot"><span class="mute" id="job-st" style="margin-right:auto"></span><button class="btn" data-close>Закрыть</button></div>
 </div></div>
 
+<div class="modal" id="m-ping"><div class="dlg" style="width:min(900px,100%)">
+  <h2 id="pg-title">Пинг</h2>
+  <div class="mute" id="pg-sub" style="font-size:12px;margin-bottom:10px"></div>
+  <div id="pg-ch"></div>
+  <div class="mute" style="font-size:12px;margin-top:10px">Каждые 10 с: ICMP-пинг с этого компьютера до публичного IPv4 сервера и время ответа агента через SSH-туннель (тот путь, которым ходит хаб, — через ваш VPN, если он включён). Красные метки снизу — потерянные пакеты.</div>
+  <div class="foot"><button class="btn" data-close>Закрыть</button></div>
+</div></div>
+
+<div class="modal" id="m-bk"><div class="dlg" style="width:min(1200px,100%)">
+  <h2 id="bk-title">Бэкапы конфигов</h2>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="mute" id="bk-st" style="font-size:12px;flex:1"></span>
+    <button class="btn sm pri" id="bk-run">Сделать бэкап сейчас</button><a class="btn sm" id="bk-dl" download>Скачать версию (.tar.gz)</a></div>
+  <div class="bk"><div class="bk-v" id="bk-v"></div><div><div class="bk-f" id="bk-f"></div></div></div>
+  <div class="foot"><span class="mute mono" id="bk-dir" style="margin-right:auto;font-size:11px;align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0"></span><button class="btn" data-close>Закрыть</button></div>
+</div></div>
+
+<div class="modal" id="m-log"><div class="dlg" style="width:min(1000px,100%)">
+  <h2 id="lg-title">Лог подключения</h2>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <span class="mute" id="lg-st" style="font-size:12px"></span><span style="flex:1"></span>
+    <label class="mono" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="lg-dbg"> вывод ssh -v</label>
+    <button class="btn sm pri" id="lg-diag">Диагностика</button>
+    <button class="btn sm" id="lg-rc">Переподключить</button>
+  </div>
+  <pre class="log" id="lg-out"></pre>
+  <div class="foot"><span class="mute mono" id="lg-file" style="margin-right:auto;font-size:11px;align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0"></span>
+    <button class="btn" id="lg-clear" title="очистить окно (файл на диске останется)">Очистить</button>
+    <a class="btn" id="lg-dl" download>Скачать файл</a>
+    <button class="btn" id="lg-copy">Скопировать</button>
+    <button class="btn" data-close>Закрыть</button></div>
+</div></div>
+
 <div id="toast"></div>
 
 <script>
@@ -218,6 +313,27 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IPV4 = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
+const priv = t => `<span class="priv">${esc(t)}</span>`;
+const privIPs = t => esc(t).replace(IPV4, m => `<span class="priv">${m}</span>`); // IP внутри текста ошибок
+// IP сервера: публичные целиком, внутренние (VPN, LAN) — по умолчанию свёрнуты в «+N внутр.»; клик — скопировать
+function ipChips(s, opts = {}){
+  const ips = s.sum?.ips || [];
+  if (!ips.length) return '';
+  const pub = ips.filter(i => i.public), inn = ips.filter(i => !i.public);
+  const chip = i => `<span class="ip${i.public ? '' : ' in'}" data-ip="${esc(i.ip)}" title="${esc(i.iface)}${i.public ? '' : ' · внутренний'} — клик, чтобы скопировать"><span class="priv">${esc(i.ip)}</span>${opts.ifn ? `<span class="if">${esc(i.iface)}</span>` : ''}</span>`;
+  const max = opts.max || 99;
+  let html = pub.slice(0, max).map(chip).join('');
+  if (pub.length > max) html += `<span class="ip more" title="${esc(pub.slice(max).map(i => i.ip).join(' '))}">+${pub.length - max}</span>`;
+  if (opts.all || !pub.length) html += inn.map(chip).join('');
+  else if (inn.length) html += `<span class="ip more" title="внутренние: ${esc(inn.map(i => i.ip + ' (' + i.iface + ')').join(', '))}">+${inn.length} внутр.</span>`;
+  return html;
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-ip]'); if (!c) return;
+  e.stopPropagation(); e.preventDefault();
+  navigator.clipboard.writeText(c.dataset.ip).then(() => toast(`скопировано: ${c.dataset.ip}`), () => toast('не удалось скопировать', true));
+}, true);
 const store = {get(k, d){try{const v = localStorage.getItem('hub.'+k); return v == null ? d : JSON.parse(v)}catch{return d}}, set(k, v){try{localStorage.setItem('hub.'+k, JSON.stringify(v))}catch{}}};
 async function api(path, opts = {}){
   const r = await fetch(path, opts);
@@ -266,7 +382,7 @@ function filtered(){
   let sv = S.fleet ? [...S.fleet.servers] : [];
   if (S.tag) sv = sv.filter(s => (s.tags || []).includes(S.tag));
   const q = S.q.toLowerCase();
-  if (q) sv = sv.filter(s => [s.name, s.host, s.sum?.hostname, s.sum?.os, ...(s.tags || [])].join(' ').toLowerCase().includes(q));
+  if (q) sv = sv.filter(s => [s.name, s.host, s.sum?.hostname, s.sum?.os, ...(s.sum?.ips || []).map(i => i.ip), ...(s.tags || [])].join(' ').toLowerCase().includes(q));
   const k = {
     name: s => s.name.toLowerCase(),
     alerts: s => -((s.alerts || []).length * 1000 + (s.state !== 'online') * 500),
@@ -285,7 +401,7 @@ function renderDash(){
   $('#alertsCard').style.display = al.length ? '' : 'none';
   $('#alertsCard').classList.toggle('folded', S.alertsFolded);
   $('#alertsCnt').textContent = al.length;
-  $('#alerts').innerHTML = al.map(({s, a}) => `<a href="#/s/${s.id}"><span class="dot ${s.state}" style="margin-top:0"></span><b>${esc(s.name)}</b><span class="${a === 'нет связи' ? 'bad' : 'warn'}">${esc(a)}</span>${s.err ? `<span class="mute mono">${esc(s.err)}</span>` : ''}</a>`).join('');
+  $('#alerts').innerHTML = al.map(({s, a}) => `<a href="#/s/${s.id}"><span class="dot ${s.state}" style="margin-top:0"></span><b>${esc(s.name)}</b><span class="${a === 'нет связи' ? 'bad' : 'warn'}">${esc(a)}</span>${s.err ? `<span class="mute mono">${privIPs(s.err)}</span>` : ''}</a>`).join('');
   const sv = filtered();
   if (!f.servers.length){
     $('#list').innerHTML = `<div class="card empty" style="padding:60px"><div style="font-size:16px;color:var(--text);margin-bottom:8px">Пока ни одного сервера</div><div>Добавьте сервер — хаб подключится по SSH, сам поставит агента и начнёт показывать метрики.</div><div style="margin-top:16px"><button class="btn pri" onclick="openEdit()">+ Добавить сервер</button></div></div>`;
@@ -300,7 +416,8 @@ function renderDash(){
 function card(s){
   const x = s.sum, on = s.state === 'online';
   const cls = ['card', 'srv', s.alerts?.length && on ? 'alert' : '', (s.state === 'error' || s.state === 'noagent') ? 'down' : ''].join(' ');
-  const sub = [s.host + (s.port ? ':' + s.port : ''), x?.os, x && on ? 'up ' + fDur(x.uptime) : ''].filter(Boolean).join(' · ');
+  const subTxt = [x?.os, x && on ? 'up ' + fDur(x.uptime) : ''].filter(Boolean).join(' · ');
+  const sub = priv(s.host + (s.port ? ':' + s.port : '')) + (subTxt ? ' · ' + esc(subTxt) : '');
   let body;
   if (x && (on || s.stale)){
     body = `
@@ -310,21 +427,22 @@ function card(s){
         <div class="metric"><div class="k">Диск ${esc(x.diskMount || '')}</div><div class="v ${x.diskMax > 90 ? 'bad' : ''}">${fPct(x.diskMax)}</div>${meter(x.diskMax)}</div>
       </div>
       <canvas class="spark" id="sp-${s.id}"></canvas>
-      <div class="net"><span class="in">↓ ${fBit(x.rx)}</span><span class="out">↑ ${fBit(x.tx)}</span><span>LA ${x.load.map(v => v.toFixed(2)).join(' ')}</span><span title="портов, открытых наружу">⇄ ${x.public}</span>${x.capture ? '' : '<span class="warn">захват выкл</span>'}</div>`;
-    if (!on) body += `<div class="msg ${s.state === 'error' ? 'bad' : ''}">${esc(STATE[s.state])}${s.err ? ': ' + esc(s.err) : ''} · данные ${fAgo(s.lastOk)}</div>`;
+      <div class="net"><span class="in">↓ ${fBit(x.rx)}</span><span class="out">↑ ${fBit(x.tx)}</span><span>LA ${x.load.map(v => v.toFixed(2)).join(' ')}</span><span title="портов, открытых наружу">⇄ ${x.public}</span>${x.capture ? '' : '<span class="warn">захват выкл</span>'}${x.xrayOnline != null ? `<span title="клиентов xray онлайн из ${x.xrayUsers}">xray ${x.xrayOnline} онлайн</span>` : ''}${pingInline(s)}</div>
+      ${trafficLine(s)}`;
+    if (!on) body += `<div class="msg ${s.state === 'error' ? 'bad' : ''}">${esc(STATE[s.state])}${s.err ? ': ' + privIPs(s.err) : ''} · данные ${fAgo(s.lastOk)}</div>`;
   } else {
-    body = `<div class="msg ${s.state === 'error' ? 'bad' : ''}">${s.state === 'busy' ? esc(s.busy) + '…' : esc(STATE[s.state])}${s.err ? '<br>' + esc(s.err) : ''}</div>`;
-    if (s.state === 'error') body += `<div class="mute" style="font-size:12px">Проверьте в терминале: <code>ssh${s.port ? ' -p ' + s.port : ''} ${esc(s.host)}</code> — вход должен быть по ключу без пароля.</div>`;
+    body = `<div class="msg ${s.state === 'error' ? 'bad' : ''}">${s.state === 'busy' ? esc(s.busy) + '…' : esc(STATE[s.state])}${s.err ? '<br>' + privIPs(s.err) : ''}</div>`;
+    if (s.state === 'error' || s.state === 'noagent') body += `<div class="mute" style="font-size:12px">${s.diag ? 'Идёт диагностика, результат —' : 'Что именно не так — в'} <a style="color:var(--acc);cursor:pointer" onclick="openLog('${s.id}')">подробном логе</a>${s.state === 'error' ? ` · вручную: <code>ssh${s.port ? ' -p ' + s.port : ''} ${priv(s.host)}</code>` : ''}</div>`;
   }
   const alerts = (s.alerts || []).filter(a => a !== 'нет связи').map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ');
   const acts = [];
   if (on || s.stale) acts.push(`<a class="btn sm pri" href="#/s/${s.id}">Открыть</a>`, `<a class="btn sm" href="#/s/${s.id}/traffic">Трафик</a>`, `<a class="btn sm" href="#/s/${s.id}/procs">Процессы</a>`);
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);
-  if (s.state === 'error' || s.state === 'noagent') acts.push(`<button class="btn sm" onclick="reconnect('${s.id}')">Переподключить</button>`);
+  if (s.state === 'error' || s.state === 'noagent') acts.push(`<button class="btn sm" onclick="reconnect('${s.id}')">Переподключить</button>`, `<button class="btn sm" onclick="openLog('${s.id}')">Подробный лог</button>`);
   if (s.outdated && on) acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">⟳ обновить агента ${esc(x.version)} → ${esc(S.fleet.agentVersion)}</button>`);
   return `<div class="${cls}">
     <div class="hd"><span class="dot ${s.state}" title="${esc(STATE[s.state])}"></span>
-      <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
+      <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}</div>` : ''}</div>
       <div class="tags">${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join('')}</div>
       <button class="btn sm ghost" onclick="toggleMenu(event,'${s.id}')" title="действия">⋯</button>
     </div>
@@ -335,10 +453,34 @@ function card(s){
   </div>`;
 }
 
+// трафик тарифа: «1.2 из 3 ТБ · хватит до 24.12»
+const fD = d => d ? `${d.slice(8)}.${d.slice(5, 7)}` : '';
+function fGB(b){ b = +b || 0; const u = ['Б','КБ','МБ','ГБ','ТБ']; let i = 0; while (b >= 1000 && i < u.length - 1){ b /= 1000; i++ } return (i ? b.toFixed(b < 10 ? 2 : b < 100 ? 1 : 0) : b) + ' ' + u[i] }
+function trafficLine(s){
+  const t = s.traffic; if (!t) return '';
+  const mode = {sum: '', out: ' (исходящий)', in: ' (входящий)', max: ' (большее)'}[t.mode] || '';
+  const per = `период ${fD(t.start)}–${fD(t.end)}${t.partial ? `, учёт с ${fD(t.partial)}` : ''}`;
+  if (!t.limit) return `<div class="tr"><span>трафик${mode}: <b>${fGB(t.used)}</b> за период · сегодня ${fGB(t.today)} · прогноз ${fGB(t.projected)} <span class="dim" title="${per}">ⓘ</span></span></div>`;
+  const pct = Math.min(100, t.pct), cls = t.pct >= 90 ? 'b' : t.runsOut ? 'w' : '';
+  const sd = new Date(t.start), ed = new Date(t.end), elapsed = Math.min(100, (Date.now() - sd) / (ed - sd) * 100);
+  return `<div class="tr" title="${per}; прогноз на конец периода ${fGB(t.projected)}; метка — сколько периода прошло">
+    <span>трафик${mode}: <b class="${cls === 'b' ? 'bad' : cls === 'w' ? 'warn' : ''}">${fGB(t.used)}</b> из ${fGB(t.limit)} (${t.pct.toFixed(0)}%) · ${t.runsOut ? `<span class="${cls === 'b' ? 'bad' : 'warn'}">кончится ~${fD(t.runsOut)}</span>` : `хватит до сброса ${fD(t.end)}`}</span>
+    <div class="tbar"><i class="${cls}" style="width:${pct}%"></i><s style="left:${elapsed}%"></s></div></div>`;
+}
+function pingInline(s){
+  const p = s.ping; if (!p) return '';
+  const v = p.fake || p.icmp < 1 ? (p.tun > 0 ? `туннель ${p.tun.toFixed(0)} мс` : '') : `пинг ${p.icmp.toFixed(0)} мс`;
+  if (!v && !p.loss) return '';
+  return `<span class="pingl ${p.loss >= 20 ? 'bad' : p.loss > 0 ? 'warn' : ''}" onclick="openPing('${s.id}')" title="пинг и потери за час — клик">${v}${p.loss ? ` · потери ${p.loss.toFixed(0)}%` : ''}</span>`;
+}
+
 function menuItems(s){
   return `<button onclick="openEdit('${s.id}')">✎ Изменить</button>
+    <button onclick="openBackups('${s.id}')">⛁ Бэкапы конфигов</button>
+    <button onclick="openPing('${s.id}')">∿ Пинг и потери</button>
     <button onclick="shareSrv('${s.id}')">⇪ Поделиться конфигом</button>
     <button onclick="reconnect('${s.id}')">↻ Переподключить туннель</button>
+    <button onclick="openLog('${s.id}')">≡ Лог подключения</button>
     <button onclick="install('${s.id}')">⟳ Установить / обновить агента</button>
     <button onclick="toggleDisabled('${s.id}')">${s.disabled ? '▶ Включить мониторинг' : '⏸ Отключить мониторинг'}</button>
     <hr>
@@ -351,7 +493,8 @@ function renderTable(sv){
     const x = s.sum || {}, on = s.state === 'online';
     return `<tr class="click" onclick="location.hash='#/s/${s.id}'">
       <td><span class="dot ${s.state}" style="display:inline-block;margin:0 8px 0 0"></span><b>${esc(s.name)}</b> ${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join(' ')}</td>
-      <td class="mute">${esc(on ? STATE[s.state] : STATE[s.state] + (s.err ? ': ' + s.err : ''))}</td>
+      <td><div class="ips" style="margin:0;flex-wrap:nowrap">${ipChips(s, {max: 2})}</div></td>
+      <td class="mute">${on ? esc(STATE[s.state]) : esc(STATE[s.state]) + (s.err ? ': ' + privIPs(s.err) : '')}</td>
       <td class="n ${x.cpu > 90 ? 'bad' : ''}">${x.cpu != null ? fPct(x.cpu) : ''}</td>
       <td class="n ${x.mem > 90 ? 'bad' : ''}">${x.mem != null ? fPct(x.mem) : ''}</td>
       <td class="n ${x.diskMax > 90 ? 'bad' : ''}">${x.diskMax != null ? fPct(x.diskMax) : ''}</td>
@@ -359,12 +502,14 @@ function renderTable(sv){
       <td class="n in">${x.rx != null ? fBit(x.rx) : ''}</td>
       <td class="n out">${x.tx != null ? fBit(x.tx) : ''}</td>
       <td class="n">${x.public ?? ''}</td>
+      <td class="n">${s.traffic ? `<span class="${s.traffic.pct >= 90 ? 'bad' : s.traffic.runsOut ? 'warn' : ''}" title="за период ${fD(s.traffic.start)}–${fD(s.traffic.end)}">${fGB(s.traffic.used)}${s.traffic.limit ? ' / ' + fGB(s.traffic.limit) : ''}</span>` : ''}</td>
+      <td class="n">${s.ping ? `<span class="pingl ${s.ping.loss >= 20 ? 'bad' : s.ping.loss ? 'warn' : ''}" onclick="event.stopPropagation();openPing('${s.id}')">${s.ping.fake || s.ping.icmp < 1 ? (s.ping.tun > 0 ? s.ping.tun.toFixed(0) + ' мс*' : '') : s.ping.icmp.toFixed(0) + ' мс'}${s.ping.loss ? ' · ' + s.ping.loss.toFixed(0) + '%' : ''}</span>` : ''}</td>
       <td class="mute">${x.uptime ? fDur(x.uptime) : ''}</td>
       <td class="mute">${esc(x.os || '')}</td>
       <td class="${s.outdated ? 'warn' : 'mute'}">${esc(x.version || '')}</td>
       <td>${(s.alerts || []).map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ')}</td></tr>`;
   };
-  $('#list').innerHTML = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
+  $('#list').innerHTML = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
 }
 
 function drawSpark(cv, x){
@@ -431,6 +576,9 @@ async function openEdit(id){
   $('#ed-name').value = s ? s.name : '';
   $('#ed-tags').value = s ? (s.tags || []).join(', ') : '';
   $('#ed-aport').value = s ? s.agentPort : 9300;
+  $('#ed-tlim').value = s && s.trafficLimitGb ? s.trafficLimitGb : '';
+  $('#ed-tday').value = s && s.trafficResetDay ? s.trafficResetDay : '';
+  $('#ed-tmode').value = s && s.trafficMode || 'sum';
   $('#ed-inst').checked = !s;
   $('#ed-code').value = ''; $('#ed-code-h').style.display = 'none';
   $('#ed-code').style.display = $('#ed-code-l').style.display = s ? 'none' : '';
@@ -532,7 +680,7 @@ async function copyText(el, msg){
 $('#sh-copy').onclick = () => copyText($('#sh-code'), 'код скопирован');
 $('#sh-copy-link').onclick = () => copyText($('#sh-link'), 'ссылка скопирована');
 $('#ed-save').onclick = async () => {
-  const body = {host: $('#ed-host').value.trim(), port: +$('#ed-port').value || 0, name: $('#ed-name').value.trim(), agentPort: +$('#ed-aport').value || 9300, tags: $('#ed-tags').value.split(',').map(t => t.trim()).filter(Boolean)};
+  const body = {host: $('#ed-host').value.trim(), port: +$('#ed-port').value || 0, name: $('#ed-name').value.trim(), agentPort: +$('#ed-aport').value || 9300, trafficLimitGb: +$('#ed-tlim').value || 0, trafficResetDay: +$('#ed-tday').value || 0, trafficMode: $('#ed-tmode').value, tags: $('#ed-tags').value.split(',').map(t => t.trim()).filter(Boolean)};
   if (!body.host){ toast('укажите SSH-адрес', true); return }
   const inst = $('#ed-inst').checked;
   try {
@@ -567,10 +715,182 @@ function showJob(id, title){
   poll();
 }
 
+// ---------- лог подключения ----------
+let lgT = null;
+async function openLog(id){
+  const s = srvById(id); if (!s) return;
+  S.menuOpen = null; $$('.menu.on').forEach(m => m.classList.remove('on'));
+  clearTimeout(lgT);
+  let rows = [];
+  const out = $('#lg-out');
+  $('#lg-title').textContent = `Лог подключения: ${s.name}`;
+  out.innerHTML = ''; out.dataset.h = ''; out.dataset.l = '';
+  $('#lg-dl').href = `/api/servers/${id}/log.txt`;
+  $('#lg-dbg').checked = store.get('logDebug', false);
+  out.classList.toggle('nodebug', !$('#lg-dbg').checked);
+  $('#m-log').classList.add('on');
+  const fT = t => { const d = new Date(t); return d.toLocaleTimeString('ru-RU', {hour12: false}) + '.' + String(d.getMilliseconds()).padStart(3, '0') };
+  const row = e => `<div class="r ${e.lvl}"><span class="t">${fT(e.t)}</span><span class="s" title="${esc(e.src)}">${esc(e.src)}</span><span class="m">${esc(e.msg)}${e.n > 1 ? `<span class="cnt">×${e.n}</span>` : ''}</span></div>`;
+  const poll = async () => {
+    if (!$('#m-log').classList.contains('on')) return;
+    try {
+      // повторы обновляют счётчик у уже показанной записи — берём всё и перерисовываем только при изменениях
+      const j = await api(`/api/servers/${id}/log`);
+      rows = j.entries;
+      const html = rows.length ? rows.map(row).join('') : '<span class="mute">пока пусто — записи появятся при подключении; «Диагностика» проверит всё по шагам</span>';
+      const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+      if (out.dataset.h !== html){ out.innerHTML = html; out.dataset.h = html; if (atBottom || !out.dataset.l){ out.scrollTop = out.scrollHeight; out.dataset.l = 1 } }
+      const cur = srvById(id);
+      $('#lg-st').innerHTML = `${cur ? `<span class="dot ${cur.state}" style="display:inline-block;margin:0 6px 0 0"></span>${esc(STATE[cur.state])}` : ''}${j.diag ? ' · <span class="warn">идёт диагностика…</span>' : ''}`;
+      $('#lg-diag').disabled = j.diag;
+      $('#lg-file').textContent = j.file ? 'файл: ' + j.file : ''; $('#lg-file').title = j.file || '';
+    } catch (e) { $('#lg-st').textContent = e.message }
+    lgT = setTimeout(poll, 1200);
+  };
+  $('#lg-dbg').onchange = () => { store.set('logDebug', $('#lg-dbg').checked); out.classList.toggle('nodebug', !$('#lg-dbg').checked) };
+  $('#lg-diag').onclick = async () => { try { await send('POST', `/api/servers/${id}/diag`); $('#lg-diag').disabled = true; out.dataset.l = ''; setTimeout(poll, 300) } catch (e) { toast(e.message, true) } };
+  $('#lg-rc').onclick = () => reconnect(id);
+  $('#lg-clear').onclick = async () => { try { await send('POST', `/api/servers/${id}/log/clear`); out.dataset.h = '' } catch (e) { toast(e.message, true) } };
+  $('#lg-copy').onclick = () => {
+    const dbg = $('#lg-dbg').checked;
+    const txt = rows.filter(e => dbg || e.lvl !== 'debug').map(e => `${new Date(e.t).toISOString()} ${e.lvl.padEnd(5)} ${e.src.padEnd(6)} ${e.msg}${e.n > 1 ? ' ×' + e.n : ''}`).join('\n');
+    navigator.clipboard.writeText(txt).then(() => toast('лог скопирован'), () => toast('не удалось скопировать', true));
+  };
+  poll();
+}
+
+// ---------- пинг ----------
+let pgT = null;
+async function openPing(id){
+  const s = srvById(id); if (!s) return;
+  S.menuOpen = null; $$('.menu.on').forEach(m => m.classList.remove('on'));
+  clearTimeout(pgT);
+  $('#pg-title').textContent = `Пинг: ${s.name}`;
+  $('#m-ping').classList.add('on');
+  const draw = async () => {
+    if (!$('#m-ping').classList.contains('on')) return;
+    try {
+      const r = await api(`/api/servers/${id}/ping`);
+      const p = r.sum;
+      $('#pg-sub').innerHTML = p ? `ICMP до ${p.ip ? priv(p.ip) : '—'}: ${p.icmp > 0 ? p.icmp.toFixed(1) + ' мс' : p.icmp < 0 ? '<span class="bad">потерян</span>' : '—'} · среднее за 5 мин ${p.avg ? p.avg.toFixed(1) + ' мс' : '—'} · потери <span class="${p.loss >= 20 ? 'bad' : p.loss ? 'warn' : 'ok'}">${p.loss.toFixed(0)}%</span> · через туннель ${p.tun > 0 ? p.tun.toFixed(0) + ' мс' : '<span class="bad">нет ответа</span>'}${p.fake ? '<br><span class="warn">ICMP отвечает быстрее 1 мс — его перехватывает ваш VPN/прокси, смотрите время через туннель</span>' : ''}` : 'данных пока нет — первый замер через 10 с';
+      pingChart($('#pg-ch'), r.points);
+    } catch (e) { $('#pg-sub').textContent = e.message }
+    pgT = setTimeout(draw, 10000);
+  };
+  draw();
+}
+function pingChart(el, pts){
+  let cv = el.querySelector('canvas'); if (!cv){ cv = document.createElement('canvas'); el.appendChild(cv) }
+  const dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight; cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+  const P = {l: 52, r: 8, t: 8, b: 20};
+  const vals = pts.flatMap(p => [p.icmp, p.tun]).filter(v => v > 0);
+  const max = Math.max(10, ...vals) * 1.15, t0 = pts.length ? pts[0].t : Date.now(), t1 = pts.length ? pts[pts.length - 1].t : Date.now();
+  const X = t => P.l + (t1 > t0 ? (t - t0) / (t1 - t0) : 0) * (w - P.l - P.r), Y = v => h - P.b - v / max * (h - P.t - P.b);
+  g.font = '10px ' + col('--mono'); g.fillStyle = col('--dim'); g.strokeStyle = col('--line'); g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++){ const v = max * i / 4, y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(P.l, y); g.lineTo(w - P.r, y); g.stroke(); g.textAlign = 'right'; g.fillText(v.toFixed(0) + ' мс', P.l - 6, y + 3) }
+  const tf = t => new Date(t).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+  if (pts.length){ g.textAlign = 'left'; g.fillText(tf(t0), P.l, h - 5); g.textAlign = 'right'; g.fillText(tf(t1), w - P.r, h - 5) }
+  const line = (key, c) => { g.beginPath(); let on = false; for (const p of pts){ const v = p[key]; if (v > 0){ on ? g.lineTo(X(p.t), Y(v)) : g.moveTo(X(p.t), Y(v)); on = true } else on = false } g.strokeStyle = col(c); g.lineWidth = 1.5; g.stroke() };
+  line('icmp', '--acc'); line('tun', '--warn');
+  g.fillStyle = col('--bad'); for (const p of pts) if (p.icmp < 0) g.fillRect(X(p.t) - 1, h - P.b - 4, 2, 4);
+  g.font = '11px ' + col('--mono'); g.textAlign = 'left';
+  g.fillStyle = col('--acc'); g.fillText('ICMP', P.l + 6, P.t + 12); g.fillStyle = col('--warn'); g.fillText('через туннель', P.l + 48, P.t + 12);
+}
+
+// ---------- бэкапы ----------
+let bkId = null, bkSel = null, bkIx = null;
+async function openBackups(id){
+  const s = srvById(id); if (!s) return;
+  S.menuOpen = null; $$('.menu.on').forEach(m => m.classList.remove('on'));
+  bkId = id; bkSel = null;
+  $('#bk-title').textContent = `Бэкапы конфигов: ${s.name}`;
+  $('#bk-v').innerHTML = ''; $('#bk-f').innerHTML = '<div class="mute">загружаю…</div>';
+  $('#m-bk').classList.add('on');
+  await bkLoad();
+}
+async function bkLoad(){
+  try {
+    const r = await api(`/api/servers/${bkId}/backups`);
+    bkIx = r.index;
+    const vs = [...bkIx.versions].reverse();
+    $('#bk-dir').textContent = r.dir; $('#bk-dir').title = r.dir;
+    $('#bk-st').innerHTML = (bkIx.lastCheck ? `проверено ${fAgo(bkIx.lastCheck)} · ` : 'ещё не делался · ') + `автоматически раз в ${r.every} ч, новая версия — только при изменениях` + (bkIx.lastErr ? ` · <span class="bad">${esc(bkIx.lastErr)}</span>` : '') + (r.busy ? ' · <span class="warn">идёт бэкап…</span>' : '');
+    $('#bk-run').disabled = r.busy;
+    if (!vs.length){ $('#bk-v').innerHTML = '<div class="mute" style="padding:10px;font-size:12px">версий нет</div>'; $('#bk-f').innerHTML = '<div class="mute">Нажмите «Сделать бэкап сейчас» — хаб заберёт конфиги nginx, xray/3x-ui, ssh, fail2ban, systemd, cron и т.д.</div>'; $('#bk-dl').style.display = 'none'; return }
+    $('#bk-dl').style.display = '';
+    $('#bk-v').innerHTML = vs.map((v, i) => `<button data-bkv="${v.id}" class="${(bkSel || vs[0].id) === v.id ? 'on' : ''}"><div>${new Date(v.t).toLocaleString('ru-RU')}${i === 0 ? ' <span class="tag acc">последняя</span>' : ''}</div>
+      <div class="m">${v.files} файлов · ${fGB(v.size)}${v.changed || v.added || v.removed ? ` · <span class="warn">~${(v.changed || []).length}</span> <span class="ok">+${(v.added || []).length}</span> <span class="bad">−${(v.removed || []).length}</span>` : i === vs.length - 1 ? ' · первая' : ''}${v.reason ? ' · ' + esc(v.reason) : ''}</div></button>`).join('');
+    bkPick(bkSel || vs[0].id);
+  } catch (e) { $('#bk-st').innerHTML = `<span class="bad">${esc(e.message)}</span>` }
+}
+async function bkPick(ver){
+  bkSel = ver;
+  $$('#bk-v button').forEach(b => b.classList.toggle('on', b.dataset.bkv === ver));
+  $('#bk-dl').href = `/api/servers/${bkId}/backups/${ver}/archive`;
+  const v = bkIx.versions.find(x => x.id === ver);
+  const mark = new Map([...(v.added || []).map(p => [p, 'a']), ...(v.changed || []).map(p => [p, 'c'])]);
+  try {
+    const files = await api(`/api/servers/${bkId}/backups/${ver}/files`);
+    const rows = files.map(f => ({...f, m: mark.get(f.path) || ''})).concat((v.removed || []).map(p => ({path: p, m: 'r', size: 0})));
+    rows.sort((a, b) => (a.m ? 0 : 1) - (b.m ? 0 : 1) || a.path.localeCompare(b.path));
+    $('#bk-f').innerHTML = `<div class="mute" style="cursor:default">${(v.changed || []).length + (v.added || []).length + (v.removed || []).length ? 'сверху — что изменилось по сравнению с предыдущей версией; клик — содержимое или разница' : 'клик по файлу — содержимое'}</div>`
+      + rows.map(f => `<div data-bkf="${esc(f.path)}" data-m="${f.m}" class="${f.m}"><span style="width:12px">${{a: '+', c: '~', r: '−'}[f.m] || ''}</span><span style="flex:1">${esc(f.path)}</span><span class="mute">${f.m === 'r' ? 'удалён' : fGB(f.size)}</span></div>`).join('');
+  } catch (e) { $('#bk-f').innerHTML = `<div class="bad">${esc(e.message)}</div>` }
+}
+async function bkFile(path, m){
+  const vs = bkIx.versions, i = vs.findIndex(x => x.id === bkSel), prev = i > 0 ? vs[i - 1].id : null;
+  const get = async ver => { const r = await fetch(`/api/servers/${bkId}/backups/${ver}/file?path=${encodeURIComponent(path)}`); return r.ok ? r.text() : null };
+  const back = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;cursor:default"><button class="btn xs" id="bk-back">← к списку</button><b style="flex:1">${esc(path)}</b><a class="btn xs" href="/api/servers/${bkId}/backups/${m === 'r' ? prev : bkSel}/file?path=${encodeURIComponent(path)}&dl=1">скачать</a></div>`;
+  $('#bk-f').innerHTML = back + '<div class="mute">загружаю…</div>';
+  const cur = m === 'r' ? null : await get(bkSel), old = (m === 'c' || m === 'r') && prev ? await get(prev) : null;
+  let body;
+  if (/\.db$/.test(path)) body = '<div class="mute">база SQLite — только скачать</div>';
+  else if (m === 'c' && old != null && cur != null) body = `<pre class="diff">${diffHTML(old, cur)}</pre>`;
+  else body = `<pre class="diff">${esc(cur ?? old ?? '')}</pre>`;
+  $('#bk-f').innerHTML = back + body;
+  $('#bk-back').onclick = () => bkPick(bkSel);
+}
+// построчная разница (LCS) с 3 строками контекста
+function diffHTML(a, b){
+  const A = a.split('\n'), B = b.split('\n');
+  if (A.length * B.length > 4e6) return esc('файл слишком большой для сравнения в браузере');
+  const n = A.length, m = B.length, L = Array.from({length: n + 1}, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n || j < m){
+    if (i < n && j < m && A[i] === B[j]){ ops.push([' ', A[i], i + 1, j + 1]); i++; j++ }
+    else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])){ ops.push(['-', A[i], i + 1, 0]); i++ }
+    else { ops.push(['+', B[j], 0, j + 1]); j++ }
+  }
+  const keep = ops.map((o, k) => o[0] !== ' ' || ops.slice(Math.max(0, k - 3), k + 4).some(x => x[0] !== ' '));
+  let out = '', gap = false;
+  ops.forEach((o, k) => {
+    if (!keep[k]){ gap = true; return }
+    if (gap || !out){ out += `<span class="hunk">@@ строка ${o[2] || o[3]} @@</span>`; gap = false }
+    out += o[0] === ' ' ? esc('  ' + o[1]) + '\n' : `<span class="${o[0] === '+' ? 'add' : 'del'}">${esc(o[0] + ' ' + o[1])}</span>`;
+  });
+  return out || esc('отличий нет');
+}
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-bkv]'); if (v){ bkPick(v.dataset.bkv); return }
+  const f = e.target.closest('[data-bkf]'); if (f) bkFile(f.dataset.bkf, f.dataset.m);
+});
+$('#bk-run').onclick = async () => {
+  $('#bk-run').disabled = true; $('#bk-st').innerHTML = '<span class="warn">забираю конфиги с сервера…</span>';
+  try { const v = await send('POST', `/api/servers/${bkId}/backups`); bkSel = v.id; toast('бэкап готов'); }
+  catch (e) { toast(e.message, true) }
+  bkLoad();
+};
+
 function closeModals(){ $$('.modal.on').forEach(m => m.classList.remove('on')) }
 $$('[data-close]').forEach(b => b.onclick = closeModals);
 $$('.modal').forEach(m => m.addEventListener('mousedown', e => { if (e.target === m) closeModals() }));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals() });
+document.body.classList.toggle('showpriv', store.get('showPriv', false));
+window.addEventListener('storage', e => { if (e.key === 'hub.showPriv') document.body.classList.toggle('showpriv', store.get('showPriv', false)) });
+$('#privBtn').onclick = () => { const on = !document.body.classList.contains('showpriv'); document.body.classList.toggle('showpriv', on); store.set('showPriv', on) };
 
 // ---------- вид сервера ----------
 function renderSrv(){
@@ -587,11 +907,17 @@ function renderSrv(){
   if (ver && S.frameVer && S.frameVer.id === id && S.frameVer.v !== ver){ const f = $('#frame'); f.src = f.src }
   if (ver) S.frameVer = {id, v: ver};
   $('#sv-dot').className = 'dot ' + s.state;
-  $('#sv-sub').textContent = `${s.host}${s.port ? ':' + s.port : ''} · ${STATE[s.state]}${s.err ? ': ' + s.err : ''}`;
+  const sub = `${priv(s.host + (s.port ? ':' + s.port : ''))} · ${esc(STATE[s.state])}${s.err ? ': ' + privIPs(s.err) : ''}`;
+  if ($('#sv-sub').dataset.h !== sub){ $('#sv-sub').innerHTML = sub; $('#sv-sub').dataset.h = sub }
+  const ips = ipChips(s, {all: true, ifn: true});
+  if ($('#sv-ips').dataset.h !== ips){ $('#sv-ips').innerHTML = ips; $('#sv-ips').dataset.h = ips }
   const acts = [];
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);
   if (s.outdated && s.state === 'online') acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">⟳ обновить агента</button>`);
   if (s.state !== 'online') acts.push(`<button class="btn sm" onclick="reconnect('${s.id}')">Переподключить</button>`);
+  acts.push(`<button class="btn sm${s.state === 'error' || s.state === 'noagent' ? ' warn' : ''}" onclick="openLog('${s.id}')" title="подробный лог подключения">≡ лог</button>`);
+  if (s.ping) acts.push(`<button class="btn sm" onclick="openPing('${s.id}')" title="пинг и потери за час">∿ ${s.ping.fake || s.ping.icmp < 1 ? (s.ping.tun > 0 ? s.ping.tun.toFixed(0) + ' мс' : 'пинг') : s.ping.icmp.toFixed(0) + ' мс'}${s.ping.loss ? ' · ' + s.ping.loss.toFixed(0) + '%' : ''}</button>`);
+  acts.push(`<button class="btn sm" onclick="openBackups('${s.id}')" title="бэкапы конфигов">⛁ бэкапы</button>`);
   acts.push(`<button class="btn sm" onclick="shareSrv('${s.id}')" title="поделиться конфигом">⇪ поделиться</button>`);
   acts.push(`<button class="btn sm" onclick="openEdit('${s.id}')">✎</button>`);
   const html = acts.join(' ');

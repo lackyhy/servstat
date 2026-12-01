@@ -46,6 +46,82 @@ func qint(r *http.Request, k string, def int) int {
 
 func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/overview", a.overview)
+	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"ok": true, "t": time.Now().UnixMilli()})
+	})
+	mux.HandleFunc("GET /api/history", func(w http.ResponseWriter, r *http.Request) {
+		d, err := time.ParseDuration(r.URL.Query().Get("range"))
+		if err != nil || d <= 0 || d > 31*24*time.Hour {
+			d = 24 * time.Hour
+		}
+		writeJSON(w, map[string]any{"points": hist.Range(d), "step": map[bool]int{true: 600, false: 60}[d > 24*time.Hour]})
+	})
+	mux.HandleFunc("GET /api/usage", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, hist.Days(usageDays)) })
+	mux.HandleFunc("GET /api/certs", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Certs(r.URL.Query().Get("force") == "1")) })
+	mux.HandleFunc("GET /api/ipinfo", func(w http.ResponseWriter, r *http.Request) {
+		l, busy := IPInfos(r.URL.Query().Get("force") == "1")
+		writeJSON(w, map[string]any{"ips": l, "checking": busy})
+	})
+	mux.HandleFunc("GET /api/xray", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Xray(a.socks.Get(3*time.Second))) })
+	mux.HandleFunc("GET /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
+		l, err := ListDir(r.URL.Query().Get("path"))
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, l)
+	})
+	mux.HandleFunc("GET /api/fs/read", func(w http.ResponseWriter, r *http.Request) {
+		t, err := ReadText(r.URL.Query().Get("path"))
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, t)
+	})
+	mux.HandleFunc("GET /api/fs/download", func(w http.ResponseWriter, r *http.Request) { ServeDownload(w, r, r.URL.Query().Get("path")) })
+	mux.HandleFunc("POST /api/fs/write", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Path, Text string
+			MTime      int64
+			Create     bool
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, fileReadMax+(1<<16))).Decode(&req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		e, err := WriteText(req.Path, req.Text, req.MTime, req.Create)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, e)
+	})
+	mux.HandleFunc("POST /api/fs/upload", func(w http.ResponseWriter, r *http.Request) {
+		e, err := Upload(r, r.URL.Query().Get("dir"), r.URL.Query().Get("name"))
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, e)
+	})
+	mux.HandleFunc("POST /api/fs/op", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Op, Path, To string
+			Recursive    bool
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := FileOp(req.Op, req.Path, req.To, req.Recursive); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("GET /api/term", termHandler)
+	mux.HandleFunc("GET /api/backup", ServeBackup)
 	mux.HandleFunc("GET /api/procs", a.procs)
 	mux.HandleFunc("GET /api/proc", a.procDetail)
 	mux.HandleFunc("POST /api/proc/signal", a.procSignal)
@@ -210,9 +286,23 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	// всё дополнительное — из кэшей, которые обновляет фон (см. a.background)
+	certCache.Lock()
+	certs := certCache.r
+	certCache.Unlock()
+	xrayCache.Lock()
+	xr := xrayCache.r
+	xrayCache.Unlock()
+	xs := map[string]any{"found": xr.Found}
+	if xr.Found {
+		xs["online"], xs["users"], xs["panel"] = xr.Online, len(xr.Users), xr.Panel
+	}
+	ipi, _ := IPInfos(false)
 	writeJSON(w, map[string]any{
 		"sshPort": sshPort, "sys": a.sys.Snapshot(), "states": snap.States, "public": public,
 		"topCpu": top, "topMem": topMem, "capture": a.cap.Status(false),
+		"usage": hist.Days(62), "certs": map[string]any{"warn": certs.Warn, "minDays": certs.MinDays, "minName": certs.MinName, "n": len(certs.Certs)},
+		"xray": xs, "ipinfo": ipi,
 	})
 }
 

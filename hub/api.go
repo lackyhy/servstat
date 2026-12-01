@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -42,6 +43,89 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/servers/{id}/install", a.install)
 	mux.HandleFunc("POST /api/servers/{id}/uninstall", a.uninstall)
 	mux.HandleFunc("POST /api/servers/{id}/reconnect", a.reconnect)
+	mux.HandleFunc("GET /api/servers/{id}/log", a.connLog)
+	mux.HandleFunc("GET /api/servers/{id}/log.txt", a.connLogFile)
+	mux.HandleFunc("POST /api/servers/{id}/diag", a.diag)
+	mux.HandleFunc("POST /api/servers/{id}/log/clear", a.clearLog)
+	mux.HandleFunc("GET /api/servers/{id}/ping", func(w http.ResponseWriter, r *http.Request) {
+		n := a.m.node(r.PathValue("id"))
+		if n == nil {
+			writeErr(w, 404, "сервер не найден")
+			return
+		}
+		n.mu.Lock()
+		pts := append([]PingPt{}, n.pings...)
+		sum, ip := n.pingSum(), n.pingIP
+		n.mu.Unlock()
+		writeJSON(w, map[string]any{"points": pts, "sum": sum, "ip": ip, "every": int(pingEvery.Seconds())})
+	})
+	mux.HandleFunc("GET /api/servers/{id}/backups", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		n := a.m.node(id)
+		if n == nil {
+			writeErr(w, 404, "сервер не найден")
+			return
+		}
+		backupMu.Lock()
+		ix := a.m.loadBIndex(id)
+		backupMu.Unlock()
+		n.mu.Lock()
+		busy := n.backupBusy
+		n.mu.Unlock()
+		writeJSON(w, map[string]any{"index": ix, "busy": busy, "dir": a.m.backupDir(id), "every": int(backupEvery.Hours())})
+	})
+	mux.HandleFunc("POST /api/servers/{id}/backups", func(w http.ResponseWriter, r *http.Request) {
+		n := a.m.node(r.PathValue("id"))
+		if n == nil {
+			writeErr(w, 404, "сервер не найден")
+			return
+		}
+		v, err := n.RunBackup("вручную")
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, v)
+	})
+	mux.HandleFunc("GET /api/servers/{id}/backups/{ver}/files", func(w http.ResponseWriter, r *http.Request) {
+		if !validVer(r.PathValue("ver")) {
+			writeErr(w, 400, "неверная версия")
+			return
+		}
+		mf, err := a.m.manifest(r.PathValue("id"), r.PathValue("ver"))
+		if err != nil {
+			writeErr(w, 404, "версии нет")
+			return
+		}
+		writeJSON(w, mf)
+	})
+	mux.HandleFunc("GET /api/servers/{id}/backups/{ver}/file", func(w http.ResponseWriter, r *http.Request) {
+		b, err := a.m.BackupFile(r.PathValue("id"), r.PathValue("ver"), r.URL.Query().Get("path"))
+		if err != nil {
+			writeErr(w, 404, err.Error())
+			return
+		}
+		if r.URL.Query().Get("dl") == "1" {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape(filepath.Base(r.URL.Query().Get("path")))))
+			w.Write(b)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(b)
+	})
+	mux.HandleFunc("GET /api/servers/{id}/backups/{ver}/archive", func(w http.ResponseWriter, r *http.Request) {
+		id, ver := r.PathValue("id"), r.PathValue("ver")
+		s, ok := a.m.store.Get(id)
+		if !ok || !validVer(ver) {
+			writeErr(w, 404, "нет такой версии")
+			return
+		}
+		w.Header().Set("Content-Type", "application/gzip")
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape("servstat-"+s.Name+"-"+ver+".tar.gz")))
+		http.ServeFile(w, r, filepath.Join(a.m.backupDir(id), ver+".tar.gz"))
+	})
 	mux.HandleFunc("POST /api/update-all", a.updateAll)
 	mux.HandleFunc("GET /api/jobs/{id}", a.job)
 	mux.HandleFunc("GET /api/sshhosts", a.sshHosts)
@@ -69,13 +153,16 @@ func (a *API) fleet(w http.ResponseWriter, r *http.Request) {
 }
 
 type serverReq struct {
-	Name      *string  `json:"name"`
-	Host      *string  `json:"host"`
-	Port      *int     `json:"port"`
-	AgentPort *int     `json:"agentPort"`
-	Tags      []string `json:"tags"`
-	Disabled  *bool    `json:"disabled"`
-	Install   bool     `json:"install"`
+	Name            *string  `json:"name"`
+	Host            *string  `json:"host"`
+	Port            *int     `json:"port"`
+	AgentPort       *int     `json:"agentPort"`
+	Tags            []string `json:"tags"`
+	Disabled        *bool    `json:"disabled"`
+	TrafficLimitGB  *float64 `json:"trafficLimitGb"`
+	TrafficResetDay *int     `json:"trafficResetDay"`
+	TrafficMode     *string  `json:"trafficMode"`
+	Install         bool     `json:"install"`
 }
 
 func (q *serverReq) apply(s *Server) {
@@ -96,6 +183,15 @@ func (q *serverReq) apply(s *Server) {
 	}
 	if q.Disabled != nil {
 		s.Disabled = *q.Disabled
+	}
+	if q.TrafficLimitGB != nil {
+		s.TrafficLimitGB = *q.TrafficLimitGB
+	}
+	if q.TrafficResetDay != nil {
+		s.TrafficResetDay = *q.TrafficResetDay
+	}
+	if q.TrafficMode != nil {
+		s.TrafficMode = *q.TrafficMode
 	}
 }
 
@@ -183,6 +279,61 @@ func (a *API) reconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n.Reconnect()
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+// connLog — подробный лог подключения (новые записи после ?since=<мс>).
+func (a *API) connLog(w http.ResponseWriter, r *http.Request) {
+	n := a.m.node(r.PathValue("id"))
+	if n == nil {
+		writeErr(w, 404, "сервер не найден")
+		return
+	}
+	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+	n.mu.Lock()
+	diag := n.diag
+	n.mu.Unlock()
+	writeJSON(w, map[string]any{"entries": n.clog.list(since), "diag": diag, "file": n.clog.path})
+}
+
+// connLogFile — файл лога целиком (с предыдущей ротацией в начале).
+func (a *API) connLogFile(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	n := a.m.node(id)
+	if n == nil || n.clog.path == "" {
+		writeErr(w, 404, "лога нет")
+		return
+	}
+	name := id
+	if s, ok := a.m.store.Get(id); ok {
+		name = s.Name
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape("servstat-"+name+".log")))
+	for _, p := range []string{n.clog.path + ".1", n.clog.path} {
+		if f, err := os.Open(p); err == nil {
+			io.Copy(w, f)
+			f.Close()
+		}
+	}
+}
+
+func (a *API) diag(w http.ResponseWriter, r *http.Request) {
+	n := a.m.node(r.PathValue("id"))
+	if n == nil {
+		writeErr(w, 404, "сервер не найден")
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "started": n.Diagnose("вручную")})
+}
+
+func (a *API) clearLog(w http.ResponseWriter, r *http.Request) {
+	n := a.m.node(r.PathValue("id"))
+	if n == nil {
+		writeErr(w, 404, "сервер не найден")
+		return
+	}
+	n.clog.clear()
 	writeJSON(w, map[string]any{"ok": true})
 }
 

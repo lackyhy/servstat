@@ -22,7 +22,7 @@ var indexHTML []byte
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "0.2.0"
+const hubVersion = "0.3.0"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")

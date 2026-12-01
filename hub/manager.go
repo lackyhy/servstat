@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,6 +48,11 @@ type agentOverview struct {
 			Mount       string
 			Total, Used uint64
 		}
+		Ifaces []struct {
+			Name  string
+			Up    bool
+			Addrs []string
+		}
 	}
 	Public  []json.RawMessage
 	Capture struct {
@@ -55,6 +62,18 @@ type agentOverview struct {
 	}
 	SSHPort int
 	TopCpu  []TopProc
+	Usage   []DayUsage
+	Certs   struct {
+		Warn    int
+		MinDays *int
+		MinName string
+		N       int
+	}
+	Xray struct {
+		Found         bool
+		Online, Users int
+		Panel         string
+	}
 }
 
 type TopProc struct {
@@ -86,6 +105,63 @@ type Summary struct {
 	SparkRx   []float64  `json:"sparkRx"`
 	SparkTx   []float64  `json:"sparkTx"`
 	Top       []TopProc  `json:"top"`
+	IPs       []SrvIP    `json:"ips"`
+	Usage     []DayUsage `json:"-"`
+	CertWarn  int        `json:"certWarn,omitempty"`
+	CertDays  *int       `json:"certDays,omitempty"` // сколько дней у ближайшего к истечению рабочего сертификата
+	CertName  string     `json:"certName,omitempty"`
+	XrayOn    *int       `json:"xrayOnline,omitempty"`
+	XrayUsers int        `json:"xrayUsers,omitempty"`
+}
+
+// SrvIP — адрес сервера с его интерфейсов (без lo, docker, мостов и link-local).
+type SrvIP struct {
+	IP     string `json:"ip"`
+	Iface  string `json:"iface"`
+	Public bool   `json:"public"`
+	V6     bool   `json:"v6,omitempty"`
+}
+
+var virtIfPrefixes = []string{"lo", "docker", "br-", "veth", "virbr", "cni", "flannel", "cali", "vxlan", "kube", "lxc", "lxd", "podman", "cilium", "weave", "dummy"}
+
+var cgnatNet = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func serverIPs(o *agentOverview) []SrvIP {
+	var pub4, pub6, priv []SrvIP
+	seen := map[string]bool{}
+	for _, it := range o.Sys.Ifaces {
+		virt := false
+		for _, p := range virtIfPrefixes {
+			if strings.HasPrefix(it.Name, p) {
+				virt = true
+				break
+			}
+		}
+		if virt {
+			continue
+		}
+		for _, a := range it.Addrs {
+			ip, _, err := net.ParseCIDR(a)
+			if err != nil {
+				ip = net.ParseIP(a)
+			}
+			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsMulticast() || seen[ip.String()] {
+				continue
+			}
+			seen[ip.String()] = true
+			x := SrvIP{IP: ip.String(), Iface: it.Name, V6: ip.To4() == nil}
+			x.Public = !ip.IsPrivate() && !cgnatNet.Contains(ip) && !fakeIPNet.Contains(ip)
+			switch {
+			case x.Public && !x.V6:
+				pub4 = append(pub4, x)
+			case x.Public:
+				pub6 = append(pub6, x)
+			default:
+				priv = append(priv, x)
+			}
+		}
+	}
+	return append(append(pub4, pub6...), priv...)
 }
 
 func summarize(o *agentOverview) *Summary {
@@ -114,6 +190,13 @@ func summarize(o *agentOverview) *Summary {
 			}
 		}
 	}
+	s.IPs = serverIPs(o)
+	s.Usage = o.Usage
+	s.CertWarn, s.CertDays, s.CertName = o.Certs.Warn, o.Certs.MinDays, o.Certs.MinName
+	if o.Xray.Found {
+		on := o.Xray.Online
+		s.XrayOn, s.XrayUsers = &on, o.Xray.Users
+	}
 	s.Top = o.TopCpu
 	if len(s.Top) > 5 {
 		s.Top = s.Top[:5]
@@ -141,6 +224,14 @@ type Node struct {
 	failedSvcs []string
 	svcAt      time.Time
 	busy       string // текущее задание (установка и т.п.)
+	clog       connLog
+	diag       bool      // идёт диагностика
+	lastDiag   time.Time // когда была последняя (авто-диагностика не чаще раза в 10 мин)
+	wasOK      bool      // для записи в лог перехода «пропал / снова на связи»
+	sshAuthed  bool      // ssh туннеля прошёл вход (строка «Authenticated to …»)
+	pings      []PingPt
+	pingIP     string
+	backupBusy bool
 
 	stop chan struct{}
 	kick chan struct{}
@@ -149,6 +240,7 @@ type Node struct {
 type Manager struct {
 	store   *Store
 	pidFile string
+	logDir  string
 	mu      sync.Mutex
 	nodes   map[string]*Node
 	jobs    *Jobs
@@ -156,12 +248,17 @@ type Manager struct {
 }
 
 func NewManager(st *Store, pidFile string) *Manager {
-	return &Manager{store: st, pidFile: pidFile, nodes: map[string]*Node{}, jobs: NewJobs(),
+	logDir := filepath.Join(filepath.Dir(pidFile), "logs")
+	if os.MkdirAll(logDir, 0o700) != nil {
+		logDir = ""
+	}
+	return &Manager{store: st, pidFile: pidFile, logDir: logDir, nodes: map[string]*Node{}, jobs: NewJobs(),
 		client: &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second}}}
 }
 
 func (m *Manager) Start() {
 	m.killStaleTunnels()
+	go m.backupLoop()
 	for _, s := range m.store.List() {
 		m.spawn(s.ID)
 	}
@@ -198,8 +295,16 @@ func (m *Manager) spawn(id string) *Node {
 		return n
 	}
 	n := &Node{m: m, id: id, stop: make(chan struct{}), kick: make(chan struct{}, 1)}
+	n.clog.path = m.logPath(id)
+	n.clog.name = func() string {
+		if s, ok := m.store.Get(id); ok {
+			return s.Name
+		}
+		return id
+	}
 	m.nodes[id] = n
 	go n.loop()
+	go n.pingLoop()
 	return n
 }
 
@@ -335,39 +440,126 @@ func (n *Node) ensureTunnel(s Server) {
 	}
 	args := append(sshBaseArgs(s), "-N", "-o", "ExitOnForwardFailure=yes",
 		"-L", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", s.LocalPort, s.AgentPort), "--", s.Host)
+	args = append([]string{"-o", "LogLevel=VERBOSE"}, args...)
 	cmd := exec.Command("ssh", args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	pipe, perr := cmd.StderrPipe()
 	detach(cmd)
-	if err := cmd.Start(); err != nil {
+	n.mu.Lock()
+	attempt := n.fails + 1
+	n.mu.Unlock()
+	n.clog.addf(lvlInfo, "tunnel", "запуск туннеля (попытка %d): ssh %s", attempt, strings.Join(args, " "))
+	err := perr
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		n.clog.addf(lvlErr, "tunnel", "ssh не запустился: %v", err)
 		n.mu.Lock()
 		n.tunnelErr, n.fails = err.Error(), n.fails+1
 		n.mu.Unlock()
 		return
 	}
 	n.mu.Lock()
-	n.cmd, n.tunnelUp, n.tunnelErr = cmd, time.Now(), ""
+	n.cmd, n.tunnelUp, n.tunnelErr, n.sshAuthed = cmd, time.Now(), "", false
 	n.mu.Unlock()
 	n.m.writePids()
 
 	go func() {
+		// весь вывод ssh построчно в лог; хвост — для короткой ошибки в карточке
+		var tail []string
+		sc := bufio.NewScanner(pipe)
+		sc.Buffer(make([]byte, 64<<10), 64<<10)
+		for sc.Scan() {
+			l := strings.TrimRight(sc.Text(), "\r")
+			if strings.TrimSpace(l) == "" {
+				continue
+			}
+			lvl := lvlDebug
+			if errWordRe.MatchString(l) {
+				lvl = lvlWarn
+			} else if strings.HasPrefix(l, "Authenticated to") {
+				lvl = lvlOK
+				n.mu.Lock()
+				if n.cmd == cmd {
+					n.sshAuthed = true
+				}
+				n.mu.Unlock()
+			}
+			n.clog.add(lvl, "ssh", l)
+			if tail = append(tail, l); len(tail) > 20 {
+				tail = tail[1:]
+			}
+		}
 		err := cmd.Wait()
-		msg := strings.TrimSpace(stderr.String())
+		msg := lastLine(strings.Join(tail, "\n"))
 		if msg == "" && err != nil {
 			msg = err.Error()
 		}
+		code := -1
+		if cmd.ProcessState != nil {
+			code = cmd.ProcessState.ExitCode()
+		}
+		lived := fDur(time.Since(n.tunnelUpOf(cmd)))
 		n.mu.Lock()
-		if n.cmd == cmd {
+		mine := n.cmd == cmd
+		autoDiag := false
+		if mine {
 			n.cmd = nil
 			n.fails++
-			n.tunnelErr = lastLine(msg)
+			n.tunnelErr = msg
 			if n.tunnelErr == "" {
 				n.tunnelErr = "SSH-соединение закрылось"
 			}
+			autoDiag = !n.diag && time.Since(n.lastDiag) > 10*time.Minute
 		}
+		fails := n.fails
 		n.mu.Unlock()
 		n.m.writePids()
+		if !mine {
+			n.clog.add(lvlInfo, "tunnel", "туннель остановлен хабом")
+			return
+		}
+		n.clog.addf(lvlErr, "tunnel", "туннель упал: код выхода %d, проработал %s, неудачных попыток подряд: %d — %s", code, lived, fails, msg)
+		backoff := time.Duration(1<<min(fails, 5)) * 2 * time.Second
+		n.clog.addf(lvlInfo, "tunnel", "следующая попытка через %s", backoff)
+		if autoDiag {
+			n.Diagnose("туннель упал")
+		}
 	}()
+}
+
+func fDur(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%.1f с", d.Seconds())
+	case d < time.Hour:
+		return fmt.Sprintf("%d мин %d с", int(d.Minutes()), int(d.Seconds())%60)
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%d ч %d мин", int(d.Hours()), int(d.Minutes())%60)
+	}
+	return fmt.Sprintf("%d дн %d ч", int(d.Hours())/24, int(d.Hours())%24)
+}
+
+// tunnelReady — ssh туннеля вошёл на сервер. Если ssh не печатает «Authenticated to»
+// (старые версии), считаем готовым, раз он жив дольше ConnectTimeout.
+func (n *Node) tunnelReady() bool {
+	return n.sshAuthed || time.Since(n.tunnelUp) > 15*time.Second
+}
+
+func firstName(s string) string {
+	if i := strings.Index(s, ","); i > 0 {
+		return s[:i]
+	}
+	return s
+}
+
+func (n *Node) tunnelUpOf(cmd *exec.Cmd) time.Time {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.cmd == cmd {
+		return n.tunnelUp
+	}
+	return n.lastStart
 }
 
 func lastLine(s string) string {
@@ -392,6 +584,7 @@ func (n *Node) killTunnel() {
 }
 
 func (n *Node) Reconnect() {
+	n.clog.add(lvlInfo, "hub", "переподключение вручную")
 	n.killTunnel()
 	n.mu.Lock()
 	n.fails, n.lastStart, n.tunnelErr = 0, time.Time{}, ""
@@ -418,6 +611,10 @@ func (n *Node) poll(s Server) {
 	}
 	sum := summarize(&o)
 	n.mu.Lock()
+	if !n.wasOK {
+		n.wasOK = true
+		n.clog.addf(lvlOK, "agent", "на связи: агент %s, %s, туннель 127.0.0.1:%d → сервер:%d", sum.Version, sum.OS, s.LocalPort, s.AgentPort)
+	}
 	n.sum, n.pollErr, n.lastOK, n.fails = sum, "", time.Now(), 0
 	needSvc := time.Since(n.svcAt) > 60*time.Second
 	if needSvc {
@@ -431,6 +628,12 @@ func (n *Node) poll(s Server) {
 
 func (n *Node) setPollErr(err error) {
 	msg := err.Error()
+	n.mu.Lock()
+	early := n.cmd != nil && time.Since(n.tunnelUp) < 4*time.Second
+	n.mu.Unlock()
+	if !early { // первые секунды туннель ещё поднимается — это не ошибка
+		n.clog.add(lvlWarn, "agent", "опрос агента: "+msg)
+	}
 	if strings.Contains(msg, "EOF") || strings.Contains(msg, "connection reset") || strings.Contains(msg, "connection refused") {
 		msg = "туннель есть, но агент не отвечает (не установлен или остановлен)"
 	} else if strings.Contains(msg, "Client.Timeout") || strings.Contains(msg, "deadline") {
@@ -438,7 +641,18 @@ func (n *Node) setPollErr(err error) {
 	}
 	n.mu.Lock()
 	n.pollErr = msg
+	autoDiag := false
+	if n.wasOK {
+		n.wasOK = false
+		n.clog.add(lvlErr, "agent", "связь с агентом потеряна: "+msg)
+	}
+	if n.cmd != nil && n.tunnelReady() && time.Since(n.tunnelUp) > 8*time.Second && !n.diag && time.Since(n.lastDiag) > 10*time.Minute {
+		autoDiag = true
+	}
 	n.mu.Unlock()
+	if autoDiag {
+		n.Diagnose("агент не отвечает")
+	}
 }
 
 func (n *Node) fetchServices(s Server) {
@@ -467,22 +681,25 @@ func (n *Node) fetchServices(s Server) {
 
 type Status struct {
 	Server
-	State    string   `json:"state"` // online, connecting, noagent, error, disabled, busy
-	Err      string   `json:"err,omitempty"`
-	Tunnel   bool     `json:"tunnel"`
-	LastOK   int64    `json:"lastOk"`
-	Sum      *Summary `json:"sum,omitempty"`
-	Stale    bool     `json:"stale"`
-	Failed   []string `json:"failed"`
-	Alerts   []string `json:"alerts"`
-	Outdated bool     `json:"outdated"`
-	Busy     string   `json:"busy,omitempty"`
+	State    string      `json:"state"` // online, connecting, noagent, error, disabled, busy
+	Err      string      `json:"err,omitempty"`
+	Tunnel   bool        `json:"tunnel"`
+	LastOK   int64       `json:"lastOk"`
+	Sum      *Summary    `json:"sum,omitempty"`
+	Stale    bool        `json:"stale"`
+	Failed   []string    `json:"failed"`
+	Alerts   []string    `json:"alerts"`
+	Outdated bool        `json:"outdated"`
+	Busy     string      `json:"busy,omitempty"`
+	Diag     bool        `json:"diag,omitempty"`
+	Traffic  *TrafficSum `json:"traffic,omitempty"`
+	Ping     *PingSum    `json:"ping,omitempty"`
 }
 
 func (n *Node) Status(s Server, agentVer string) Status {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: n.failedSvcs, Busy: n.busy}
+	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: n.failedSvcs, Busy: n.busy, Diag: n.diag}
 	if !n.lastOK.IsZero() {
 		st.LastOK = n.lastOK.UnixMilli()
 	}
@@ -494,16 +711,23 @@ func (n *Node) Status(s Server, agentVer string) Status {
 		st.State = "busy"
 	case fresh:
 		st.State = "online"
-	case n.cmd != nil && n.pollErr != "" && time.Since(n.tunnelUp) > 4*time.Second:
+	case n.cmd != nil && n.pollErr != "" && n.tunnelReady() && time.Since(n.tunnelUp) > 4*time.Second:
 		st.State, st.Err = "noagent", n.pollErr
 	case n.cmd != nil:
 		st.State = "connecting"
+		if !n.tunnelReady() && time.Since(n.tunnelUp) > 4*time.Second {
+			st.Err = "SSH ещё подключается…"
+		}
 	case n.tunnelErr != "":
 		st.State, st.Err = "error", n.tunnelErr
 	default:
 		st.State = "connecting"
 	}
 	st.Stale = n.sum != nil && !fresh
+	st.Ping = n.pingSum()
+	if n.sum != nil {
+		st.Traffic = trafficSummary(s, n.sum.Usage, time.Now())
+	}
 	if st.State == "online" && n.sum != nil {
 		x := n.sum
 		if x.CPU > 90 {
@@ -523,6 +747,24 @@ func (n *Node) Status(s Server, agentVer string) Status {
 		}
 		for _, f := range n.failedSvcs {
 			st.Alerts = append(st.Alerts, "упал "+f)
+		}
+		if x.CertWarn > 0 && x.CertDays != nil {
+			if *x.CertDays < 0 {
+				st.Alerts = append(st.Alerts, fmt.Sprintf("SSL %s истёк %d дн. назад", firstName(x.CertName), -*x.CertDays))
+			} else {
+				st.Alerts = append(st.Alerts, fmt.Sprintf("SSL %s: осталось %d дн.", firstName(x.CertName), *x.CertDays))
+			}
+		}
+		if t := st.Traffic; t != nil && t.Limit > 0 {
+			switch {
+			case t.Pct >= 90:
+				st.Alerts = append(st.Alerts, fmt.Sprintf("трафик %.0f%% лимита", t.Pct))
+			case t.RunsOut != "":
+				st.Alerts = append(st.Alerts, "трафик кончится ~"+t.RunsOut[8:]+"."+t.RunsOut[5:7])
+			}
+		}
+		if p := st.Ping; p != nil && p.Loss >= 20 {
+			st.Alerts = append(st.Alerts, fmt.Sprintf("потери пинга %.0f%%", p.Loss))
 		}
 		st.Outdated = agentVer != "" && x.Version != agentVer
 	}
