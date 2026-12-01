@@ -125,7 +125,7 @@ pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
 #toast.bad{border-color:var(--bad);color:var(--bad)}
 .kbd{font:11px var(--mono);color:var(--dim)}
 /* адреса серверов размыты по умолчанию: видно при наведении или кнопкой-глазом в шапке */
-.priv{filter:blur(5px);transition:filter .15s}
+.priv{filter:blur(5px);transition:filter .15s;clip-path:inset(0 round 2px);-webkit-clip-path:inset(0 round 2px)}
 .priv:hover{filter:none}
 body.showpriv .priv{filter:none}
 #privBtn svg{width:16px;height:16px;display:block}
@@ -174,6 +174,8 @@ body.showpriv .eye .off{display:none}
 .ip.in{color:var(--mute);border-style:dashed}
 .ip .if{color:var(--dim);margin-left:4px}
 .ip.more{cursor:default;color:var(--mute)}
+.ip.dom{border-style:solid;color:var(--acc)}
+.ip.dom.no{color:var(--warn)}.ip.dom.err{color:var(--bad)}
 #sv-ips{display:inline-flex;margin:0 0 0 6px;vertical-align:middle}
 /* лог подключения */
 #lg-out{max-height:62vh;min-height:40vh;white-space:pre-wrap;font:12px/1.55 var(--mono)}
@@ -329,6 +331,12 @@ function togglePriv(){ const on = !document.body.classList.contains('showpriv');
 document.addEventListener('click', e => { if (e.target.closest('[data-eye]')){ e.preventDefault(); e.stopPropagation(); togglePriv() } }, true);
 const privIPs = t => esc(t).replace(IPV4, m => `<span class="priv">${m}</span>`); // IP внутри текста ошибок
 // IP сервера: публичные целиком, внутренние (VPN, LAN) — по умолчанию свёрнуты в «+N внутр.»; клик — скопировать
+// домены сервера: зелёные — указывают сюда, жёлтые — на другой адрес, красные — не резолвятся
+function domChips(s, max = 99){
+  const ds = s.sum?.domains || []; if (!ds.length) return '';
+  const chip = d => `<span class="ip dom ${d.err ? 'err' : d.here || d.cdn ? '' : 'no'}" data-ip="${esc(d.name)}" title="${d.err ? esc(d.err) : d.here ? 'указывает на этот сервер' : d.cdn ? 'за CDN' : 'указывает на другой адрес'} — клик, чтобы скопировать"><span class="priv">${esc(d.name)}</span></span>`;
+  return ds.slice(0, max).map(chip).join('') + (ds.length > max ? `<span class="ip more" title="${esc(ds.slice(max).map(d => d.name).join(' '))}">+${ds.length - max}</span>` : '');
+}
 function ipChips(s, opts = {}){
   const ips = s.sum?.ips || [];
   if (!ips.length) return '';
@@ -394,7 +402,7 @@ function filtered(){
   let sv = S.fleet ? [...S.fleet.servers] : [];
   if (S.tag) sv = sv.filter(s => (s.tags || []).includes(S.tag));
   const q = S.q.toLowerCase();
-  if (q) sv = sv.filter(s => [s.name, s.host, s.sum?.hostname, s.sum?.os, ...(s.sum?.ips || []).map(i => i.ip), ...(s.tags || [])].join(' ').toLowerCase().includes(q));
+  if (q) sv = sv.filter(s => [s.name, s.host, s.sum?.hostname, s.sum?.os, ...(s.sum?.ips || []).map(i => i.ip), ...(s.sum?.domains || []).map(d => d.name), ...(s.tags || [])].join(' ').toLowerCase().includes(q));
   const k = {
     name: s => s.name.toLowerCase(),
     alerts: s => -((s.alerts || []).length * 1000 + (s.state !== 'online') * 500),
@@ -454,7 +462,7 @@ function card(s){
   if (s.outdated && on) acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">⟳ обновить агента ${esc(x.version)} → ${esc(S.fleet.agentVersion)}</button>`);
   return `<div class="${cls}">
     <div class="hd"><span class="dot ${s.state}" title="${esc(STATE[s.state])}"></span>
-      <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}${eyeBtn()}</div>` : ''}</div>
+      <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}${eyeBtn()}</div>` : ''}${s.sum?.domains?.length ? `<div class="ips">${domChips(s, 4)}</div>` : ''}</div>
       <div class="tags">${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join('')}</div>
       <button class="btn sm ghost" onclick="toggleMenu(event,'${s.id}')" title="действия">⋯</button>
     </div>
@@ -921,7 +929,7 @@ function renderSrv(){
   $('#sv-dot').className = 'dot ' + s.state;
   const sub = `${priv(s.host + (s.port ? ':' + s.port : ''))} · ${esc(STATE[s.state])}${s.err ? ': ' + privIPs(s.err) : ''}`;
   if ($('#sv-sub').dataset.h !== sub){ $('#sv-sub').innerHTML = sub; $('#sv-sub').dataset.h = sub }
-  const ips = ipChips(s, {all: true, ifn: true}) + (s.sum?.ips?.length ? eyeBtn() : '');
+  const ips = ipChips(s, {all: true, ifn: true}) + domChips(s, 3) + (s.sum?.ips?.length ? eyeBtn() : '');
   if ($('#sv-ips').dataset.h !== ips){ $('#sv-ips').innerHTML = ips; $('#sv-ips').dataset.h = ips }
   const acts = [];
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);

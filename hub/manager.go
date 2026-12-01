@@ -74,6 +74,14 @@ type agentOverview struct {
 		Online, Users int
 		Panel         string
 	}
+	Domains []SrvDomain
+}
+
+type SrvDomain struct {
+	Name string `json:"name"`
+	Here bool   `json:"here"`
+	CDN  bool   `json:"cdn,omitempty"`
+	Err  string `json:"err,omitempty"`
 }
 
 type TopProc struct {
@@ -84,34 +92,35 @@ type TopProc struct {
 }
 
 type Summary struct {
-	Hostname  string     `json:"hostname"`
-	OS        string     `json:"os"`
-	Kernel    string     `json:"kernel"`
-	Version   string     `json:"version"`
-	Uptime    float64    `json:"uptime"`
-	NumCPU    int        `json:"numCpu"`
-	Load      [3]float64 `json:"load"`
-	CPU       float64    `json:"cpu"`
-	Mem       float64    `json:"mem"`
-	MemTotal  uint64     `json:"memTotal"`
-	Rx        float64    `json:"rx"`
-	Tx        float64    `json:"tx"`
-	DiskMax   float64    `json:"diskMax"`
-	DiskMount string     `json:"diskMount"`
-	Public    int        `json:"public"`
-	Capture   bool       `json:"capture"`
-	CapErr    string     `json:"capErr,omitempty"`
-	SparkCPU  []float64  `json:"sparkCpu"`
-	SparkRx   []float64  `json:"sparkRx"`
-	SparkTx   []float64  `json:"sparkTx"`
-	Top       []TopProc  `json:"top"`
-	IPs       []SrvIP    `json:"ips"`
-	Usage     []DayUsage `json:"-"`
-	CertWarn  int        `json:"certWarn,omitempty"`
-	CertDays  *int       `json:"certDays,omitempty"` // сколько дней у ближайшего к истечению рабочего сертификата
-	CertName  string     `json:"certName,omitempty"`
-	XrayOn    *int       `json:"xrayOnline,omitempty"`
-	XrayUsers int        `json:"xrayUsers,omitempty"`
+	Hostname  string      `json:"hostname"`
+	OS        string      `json:"os"`
+	Kernel    string      `json:"kernel"`
+	Version   string      `json:"version"`
+	Uptime    float64     `json:"uptime"`
+	NumCPU    int         `json:"numCpu"`
+	Load      [3]float64  `json:"load"`
+	CPU       float64     `json:"cpu"`
+	Mem       float64     `json:"mem"`
+	MemTotal  uint64      `json:"memTotal"`
+	Rx        float64     `json:"rx"`
+	Tx        float64     `json:"tx"`
+	DiskMax   float64     `json:"diskMax"`
+	DiskMount string      `json:"diskMount"`
+	Public    int         `json:"public"`
+	Capture   bool        `json:"capture"`
+	CapErr    string      `json:"capErr,omitempty"`
+	SparkCPU  []float64   `json:"sparkCpu"`
+	SparkRx   []float64   `json:"sparkRx"`
+	SparkTx   []float64   `json:"sparkTx"`
+	Top       []TopProc   `json:"top"`
+	IPs       []SrvIP     `json:"ips"`
+	Usage     []DayUsage  `json:"-"`
+	CertWarn  int         `json:"certWarn,omitempty"`
+	CertDays  *int        `json:"certDays,omitempty"` // сколько дней у ближайшего к истечению рабочего сертификата
+	CertName  string      `json:"certName,omitempty"`
+	XrayOn    *int        `json:"xrayOnline,omitempty"`
+	XrayUsers int         `json:"xrayUsers,omitempty"`
+	Domains   []SrvDomain `json:"domains,omitempty"`
 }
 
 // SrvIP — адрес сервера с его интерфейсов (без lo, docker, мостов и link-local).
@@ -192,6 +201,7 @@ func summarize(o *agentOverview) *Summary {
 	}
 	s.IPs = serverIPs(o)
 	s.Usage = o.Usage
+	s.Domains = o.Domains
 	s.CertWarn, s.CertDays, s.CertName = o.Certs.Warn, o.Certs.MinDays, o.Certs.MinName
 	if o.Xray.Found {
 		on := o.Xray.Online

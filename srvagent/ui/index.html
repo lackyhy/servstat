@@ -135,7 +135,7 @@ pre.log .e{color:var(--bad)}pre.log .w{color:var(--warn)}pre.log mark{background
 #term-box{height:calc(100vh - 190px);min-height:300px;background:#090c0f;border:1px solid var(--line);border-radius:8px;padding:6px;overflow:hidden}
 #term-box .xterm{height:100%}
 /* IP и имя хоста размыты по умолчанию; видно при наведении или кнопкой-глазом (общая с хабом) */
-.priv{filter:blur(4px);transition:filter .15s}
+.priv{filter:blur(4px);transition:filter .15s;clip-path:inset(0 round 2px);-webkit-clip-path:inset(0 round 2px)}
 .priv:hover,.f:hover .priv,body.showpriv .priv{filter:none}
 #privBtn svg{width:15px;height:15px;display:block}
 #privBtn .on{display:none}
@@ -224,6 +224,7 @@ pre.hex{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
     <div class="card"><h3>Трафик по дням <span class="r mute" style="font-size:11px">внешние интерфейсы</span></h3><div id="ov-usage"></div></div>
     <div class="card"><h3>SSL-сертификаты <span class="r"><button class="btn xs" id="ov-cert-re" title="проверить заново">↻</button></span></h3><div id="ov-certs"><div class="empty">проверяю…</div></div></div>
     <div class="card"><h3>IP-адреса сервера <span class="r"><button class="btn xs" id="ov-ip-re" title="проверить заново">↻</button></span></h3><div id="ov-ips"><div class="empty">проверяю…</div></div></div>
+    <div class="card"><h3>Домены <span class="r"><button class="btn xs" id="ov-dom-re" title="проверить заново">↻</button></span></h3><div id="ov-doms"><div class="empty">проверяю…</div></div></div>
   </div>
 </section>
 
@@ -602,12 +603,15 @@ function renderOverview(){
     kpi('Диск I/O', fBs((last.dr || 0) + (last.dw || 0)), `чт ${fBs(last.dr)} · зап ${fBs(last.dw)}`) +
     kpi('Диск занят', fPct(fsMax), s.fs.map(f => `${esc(f.mount)} ${fPct(f.used / f.total * 100)}`).join(' · '), fsMax > 90 ? 'bad' : fsMax > 80 ? 'warn' : '');
   const long = S.ovRange !== '10m' && S.hist, hh = long ? S.hist.points : h, copt = long ? {tf: S.ovRange === '1h' ? fT : fTD} : {};
-  $('#ov-rngh').textContent = long ? (hh.length ? `точка = среднее за ${S.hist.step >= 600 ? '10 мин' : 'минуту'}${hh.length < 3 ? ' · история копится с момента обновления агента' : ''}` : 'история ещё копится — агент пишет её с момента обновления') : '';
+  // сколько истории реально есть: агент копит её с момента обновления
+  const want = {'1h': 3600e3, '24h': 864e5, '168h': 6048e5, '720h': 2592e6}[S.ovRange] || 0;
+  const have = hh.length ? Date.now() - hh[0].t : 0;
+  $('#ov-rngh').innerHTML = long ? (hh.length ? `точка = среднее за ${S.hist.step >= 600 ? '10 мин' : 'минуту'}${have < want * .9 ? ` · <span class="warn">есть данные только за ${fDur(have / 1000)}</span> — агент копит историю с момента обновления (${new Date(hh[0].t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})})` : ''}` : '<span class="warn">история ещё копится</span> — агент пишет её с момента обновления') : '';
   const t = hh.map(x => x.t);
   chart($('#ch-cpu'), t, [{n:'CPU', c:'--acc', v:hh.map(x => x.cpu)}, {n:'Память', c:'--lo', v:hh.map(x => x.mem), fill:false}], v => v.toFixed(0) + '%', {max: 100, ...copt});
   chart($('#ch-net'), t, [{n:'приём', c:'--in', v:hh.map(x => x.rx)}, {n:'отдача', c:'--out', v:hh.map(x => x.tx)}], fBit, copt);
   chart($('#ch-disk'), t, [{n:'чтение', c:'--acc', v:hh.map(x => x.dr)}, {n:'запись', c:'--warn', v:hh.map(x => x.dw)}], fBs, copt);
-  renderUsage(o.usage || []); renderCerts(); renderIPs();
+  renderUsage(o.usage || []); renderCerts(); renderIPs(); renderDomains(o.domains);
 
   $('#ov-if').innerHTML = table('ov-if', [
     {k:'name', t:'Интерфейс', f: i => `${fx('iface ' + i.name, esc(i.name))} ${i.up ? '' : '<span class="tag bad">down</span>'}`, s: i => i.name},
@@ -1399,6 +1403,16 @@ function renderIPs(){
 }
 $('#ov-rng').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.ovRange = b.dataset.v; store.set('ovRange', S.ovRange); setSeg('#ov-rng', S.ovRange); S.histT = 0; S.hist = null; refreshNow() });
 $('#ov-cert-re').onclick = async () => { $('#ov-certs').innerHTML = '<div class="empty">проверяю…</div>'; try { S.certs = await api('api/certs?force=1'); S.certT = Date.now(); renderCerts() } catch (e) { toast(e.message, true) } };
+function renderDomains(list){
+  const el = $('#ov-doms'); if (!list){ return }
+  if (!list.length){ el.innerHTML = '<div class="empty">доменов не найдено (сертификаты, nginx server_name, Caddyfile, 3x-ui)</div>'; return }
+  el.innerHTML = list.map(d => {
+    const st = d.err ? `<span class="bad">${esc(d.err)}</span>` : d.here ? '<span class="ok">указывает на этот сервер</span>' : d.cdn ? '<span class="mute">за CDN (Cloudflare)</span>' : `<span class="warn">указывает на другой адрес</span>`;
+    return `<div class="ipc"><span class="a">${priv(d.name)}</span> <span class="dim">${d.sources.map(esc).join(', ')}</span>
+      <div>${st}${d.ips?.length && !d.here ? ` <span class="dim">→ ${d.ips.slice(0, 3).map(priv).join(' ')}${d.ips.length > 3 ? ' …' : ''}</span>` : ''}</div></div>`;
+  }).join('');
+}
+$('#ov-dom-re').onclick = async () => { try { renderDomains(await api('api/domains?force=1')) } catch (e) { toast(e.message, true) } };
 $('#ov-ip-re').onclick = async () => { try { S.ipi = await api('api/ipinfo?force=1'); S.ipT = Date.now(); renderIPs() } catch (e) { toast(e.message, true) } };
 
 // ---------- XRAY ----------

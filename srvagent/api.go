@@ -62,6 +62,7 @@ func (a *API) routes(mux *http.ServeMux) {
 		l, busy := IPInfos(r.URL.Query().Get("force") == "1")
 		writeJSON(w, map[string]any{"ips": l, "checking": busy})
 	})
+	mux.HandleFunc("GET /api/domains", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Domains(r.URL.Query().Get("force") == "1")) })
 	mux.HandleFunc("GET /api/xray", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Xray(a.socks.Get(3*time.Second))) })
 	mux.HandleFunc("GET /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
 		l, err := ListDir(r.URL.Query().Get("path"))
@@ -298,11 +299,14 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		xs["online"], xs["users"], xs["panel"] = xr.Online, len(xr.Users), xr.Panel
 	}
 	ipi, _ := IPInfos(false)
+	domainCache.Lock()
+	doms := domainCache.list
+	domainCache.Unlock()
 	writeJSON(w, map[string]any{
 		"sshPort": sshPort, "sys": a.sys.Snapshot(), "states": snap.States, "public": public,
 		"topCpu": top, "topMem": topMem, "capture": a.cap.Status(false),
 		"usage": hist.Days(62), "certs": map[string]any{"warn": certs.Warn, "minDays": certs.MinDays, "minName": certs.MinName, "n": len(certs.Certs)},
-		"xray": xs, "ipinfo": ipi,
+		"xray": xs, "ipinfo": ipi, "domains": doms,
 	})
 }
 
