@@ -18,7 +18,7 @@ import (
 //go:embed ui/index.html
 var indexHTML []byte
 
-const version = "0.5.8"
+const version = "0.5.9"
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9300", "адрес веб-интерфейса (держите на 127.0.0.1 и ходите через SSH-туннель)")

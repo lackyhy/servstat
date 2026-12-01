@@ -521,7 +521,9 @@ document.addEventListener('click', e => {
   if (th){
     const id = th.dataset.tbl, k = th.dataset.sort, cur = sorts[id] || {};
     sorts[id] = {k, d: cur.k === k && cur.d !== 'asc' ? 'asc' : 'desc'};
-    store.set('sorts', sorts); render(); return;
+    store.set('sorts', sorts);
+    if (id.startsWith('f2b')) S.f2bShown = null; // таблицы fail2ban перерисовываются не каждый тик — после сортировки обязательно
+    render(); return;
   }
   const f = e.target.closest('[data-f]');
   if (f){ e.stopPropagation(); addFilter(f.dataset.f, e.shiftKey); return }
@@ -1067,7 +1069,7 @@ function renderSecurity(){
     kpi('Уникальных IP', fN(r.uniqueIps), 'пытались войти') +
     kpi('Успешных входов', r.logins.length, r.logins[0] ? `последний ${fAgo(r.logins[0].ts * 1000)}` : '—') +
     kpi('SSH-сессий сейчас', (r.sessions || []).length, 'установленных TCP') +
-    kpi('Портов наружу', pub.length, pub.slice(0, 8).map(p => p.lport).join(' '), pub.length > 10 ? 'warn' : '');
+    kpi('Портов наружу', new Set(pub.map(p => p.proto.replace('6', '') + p.lport)).size, [...new Set(pub.map(p => p.lport))].sort((a, b) => a - b).slice(0, 12).join(' '), pub.length > 10 ? 'warn' : '');
   if (r.err) $('#sc-kpi').innerHTML += kpi('Ошибка', '!', esc(r.err), 'bad');
   const mx = Math.max(1, ...r.buckets);
   $('#sc-hist').innerHTML = r.buckets.map((v, i) => `<i style="height:${v / mx * 100}%" title="${fDT((r.from + i * r.bucketSec) * 1000)}: ${v}"></i>`).join('');
