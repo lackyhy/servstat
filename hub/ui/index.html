@@ -160,7 +160,15 @@ pre.diff .del{color:var(--bad);background:rgba(240,90,90,.08);display:block}
 pre.diff .hunk{color:var(--acc);display:block}
 /* IP-адреса сервера */
 .ips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.ip{font:11px var(--mono);padding:1px 6px;border-radius:4px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:copy;white-space:nowrap}
+.ip{font:11px var(--mono);padding:1px 6px;border-radius:4px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:copy;white-space:nowrap;overflow:hidden;display:inline-flex;align-items:center}
+.ip .priv{filter:blur(3.5px)}
+body.showpriv .ip .priv{filter:none}
+.eye{background:none;border:0;padding:0 2px;margin-left:6px;color:var(--mute);cursor:pointer;vertical-align:middle;display:inline-flex}
+.eye:hover{color:var(--acc)}
+.eye svg{width:14px;height:14px}
+.eye .on{display:none}
+body.showpriv .eye .on{display:block}
+body.showpriv .eye .off{display:none}
 .ip:hover{border-color:var(--acc)}
 .ip:hover .priv{filter:none}
 .ip.in{color:var(--mute);border-style:dashed}
@@ -315,6 +323,10 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IPV4 = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
 const priv = t => `<span class="priv">${esc(t)}</span>`;
+const EYE = `<svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>`;
+const eyeBtn = () => `<button class="eye" data-eye title="показать / скрыть IP-адреса (запоминается)">${EYE}</button>`;
+function togglePriv(){ const on = !document.body.classList.contains('showpriv'); document.body.classList.toggle('showpriv', on); store.set('showPriv', on) }
+document.addEventListener('click', e => { if (e.target.closest('[data-eye]')){ e.preventDefault(); e.stopPropagation(); togglePriv() } }, true);
 const privIPs = t => esc(t).replace(IPV4, m => `<span class="priv">${m}</span>`); // IP внутри текста ошибок
 // IP сервера: публичные целиком, внутренние (VPN, LAN) — по умолчанию свёрнуты в «+N внутр.»; клик — скопировать
 function ipChips(s, opts = {}){
@@ -442,7 +454,7 @@ function card(s){
   if (s.outdated && on) acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">⟳ обновить агента ${esc(x.version)} → ${esc(S.fleet.agentVersion)}</button>`);
   return `<div class="${cls}">
     <div class="hd"><span class="dot ${s.state}" title="${esc(STATE[s.state])}"></span>
-      <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}</div>` : ''}</div>
+      <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}${eyeBtn()}</div>` : ''}</div>
       <div class="tags">${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join('')}</div>
       <button class="btn sm ghost" onclick="toggleMenu(event,'${s.id}')" title="действия">⋯</button>
     </div>
@@ -509,7 +521,7 @@ function renderTable(sv){
       <td class="${s.outdated ? 'warn' : 'mute'}">${esc(x.version || '')}</td>
       <td>${(s.alerts || []).map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ')}</td></tr>`;
   };
-  $('#list').innerHTML = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
+  $('#list').innerHTML = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP${eyeBtn()}</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
 }
 
 function drawSpark(cv, x){
@@ -890,7 +902,7 @@ $$('.modal').forEach(m => m.addEventListener('mousedown', e => { if (e.target ==
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals() });
 document.body.classList.toggle('showpriv', store.get('showPriv', false));
 window.addEventListener('storage', e => { if (e.key === 'hub.showPriv') document.body.classList.toggle('showpriv', store.get('showPriv', false)) });
-$('#privBtn').onclick = () => { const on = !document.body.classList.contains('showpriv'); document.body.classList.toggle('showpriv', on); store.set('showPriv', on) };
+$('#privBtn').onclick = togglePriv;
 
 // ---------- вид сервера ----------
 function renderSrv(){
@@ -909,7 +921,7 @@ function renderSrv(){
   $('#sv-dot').className = 'dot ' + s.state;
   const sub = `${priv(s.host + (s.port ? ':' + s.port : ''))} · ${esc(STATE[s.state])}${s.err ? ': ' + privIPs(s.err) : ''}`;
   if ($('#sv-sub').dataset.h !== sub){ $('#sv-sub').innerHTML = sub; $('#sv-sub').dataset.h = sub }
-  const ips = ipChips(s, {all: true, ifn: true});
+  const ips = ipChips(s, {all: true, ifn: true}) + (s.sum?.ips?.length ? eyeBtn() : '');
   if ($('#sv-ips').dataset.h !== ips){ $('#sv-ips').innerHTML = ips; $('#sv-ips').dataset.h = ips }
   const acts = [];
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);
