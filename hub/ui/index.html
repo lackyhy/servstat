@@ -203,7 +203,8 @@ body.showpriv .eye .off{display:none}
     <span class="sp"></span>
     <button class="btn warn" id="updAll" style="display:none"></button>
     <button class="btn" id="privBtn" title="показать / скрыть адреса серверов"><svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
-    <button class="btn" id="importBtn" title="добавить серверы по кодам servstat:…">Импорт</button>
+    <button class="btn" id="exportBtn" title="все серверы кодами servstat:… — перенести на другой компьютер">Экспорт</button>
+    <button class="btn" id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">Импорт</button>
     <button class="btn pri" id="addBtn">+ Сервер</button>
   </div>
 </header>
@@ -261,11 +262,19 @@ body.showpriv .eye .off{display:none}
 
 <div class="modal" id="m-import"><div class="dlg">
   <h2>Импорт серверов</h2>
-  <p class="mute" style="margin:0 0 12px;font-size:13px">Вставьте один или несколько кодов <code>servstat:…</code> или ссылок <code>…#/import/…</code> — по одному в строке или через пробел. Серверы, которые уже есть в хабе, пропускаются.</p>
+  <p class="mute" style="margin:0 0 12px;font-size:13px">Вставьте один или несколько кодов <code>servstat:…</code> или ссылок <code>…#/import/…</code> — по одному в строке или через пробел, — либо загрузите файл экспорта (можно перетащить в поле). Серверы, которые уже есть в хабе, пропускаются.</p>
+  <div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn sm" id="im-file-btn">Загрузить файл…</button><input type="file" id="im-file" accept=".txt,text/plain" style="display:none"><span class="mute" id="im-file-n" style="font-size:12px;align-self:center"></span></div>
   <textarea id="im-text" rows="5" spellcheck="false" placeholder="servstat:eyJ2Ijox…" style="width:100%;font:12px var(--mono);background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px;resize:vertical"></textarea>
   <div id="im-list" style="margin:10px 0;font-size:13px"></div>
   <label class="mono" style="display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" id="im-inst"> сразу установить агента на эти серверы</label>
   <div class="foot"><button class="btn" data-close>Отмена</button><button class="btn pri" id="im-go" disabled>Импортировать</button></div>
+</div></div>
+
+<div class="modal" id="m-export"><div class="dlg" style="width:min(760px,100%)">
+  <h2 id="ex-title">Экспорт серверов</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:13px">Все серверы этого хаба — по коду в строке. На другом компьютере: servstat → «Импорт» → вставить текст или загрузить файл. Внутри названия, адреса, порты, теги и лимиты трафика — без ключей и паролей; подключиться можно только со своим SSH-доступом.</p>
+  <textarea id="ex-text" readonly rows="10" spellcheck="false" style="width:100%;font:12px var(--mono);background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px;resize:vertical;white-space:pre;overflow:auto"></textarea>
+  <div class="foot"><button class="btn" data-close>Закрыть</button><a class="btn" id="ex-dl" href="/api/export?dl=1" download>Скачать .txt</a><button class="btn pri" id="ex-copy">Скопировать</button></div>
 </div></div>
 
 <div class="modal" id="m-share"><div class="dlg">
@@ -658,7 +667,7 @@ $('#ed-code').addEventListener('input', e => {
 });
 // ---------- импорт пачкой ----------
 function parseImport(text){
-  const tokens = String(text || '').split(/\s+/).filter(Boolean);
+  const tokens = String(text || '').split('\n').map(l => l.replace(/(^|\s)#.*$/, '')).join(' ').split(/\s+/).filter(Boolean);
   const out = [], seen = new Set();
   for (const tk of tokens){
     let cfg = null, err = '';
@@ -686,13 +695,40 @@ function openImport(prefill){
   $('#m-import').classList.add('on'); setTimeout(() => $('#im-text').focus(), 30);
 }
 $('#importBtn').onclick = () => openImport();
+// файл экспорта: кнопкой или перетаскиванием в поле
+const imLoad = async f => {
+  if (!f) return;
+  if (f.size > 2e6){ toast('файл слишком большой', true); return }
+  const t = await f.text();
+  const cur = $('#im-text').value.trim();
+  $('#im-text').value = (cur ? cur + '\n' : '') + t;
+  $('#im-file-n').textContent = f.name;
+  renderImport();
+};
+$('#im-file-btn').onclick = () => $('#im-file').click();
+$('#im-file').onchange = e => { imLoad(e.target.files[0]); e.target.value = '' };
+$('#im-text').addEventListener('dragover', e => { e.preventDefault(); e.target.style.borderColor = 'var(--acc)' });
+$('#im-text').addEventListener('dragleave', e => { e.target.style.borderColor = '' });
+$('#im-text').addEventListener('drop', e => { e.preventDefault(); e.target.style.borderColor = ''; imLoad(e.dataTransfer.files[0]) });
+$('#exportBtn').onclick = async () => {
+  try {
+    const r = await api('/api/export');
+    if (!r.count){ toast('серверов пока нет', true); return }
+    $('#ex-title').textContent = `Экспорт серверов (${r.count})`;
+    $('#ex-text').value = r.text;
+    $('#m-export').classList.add('on');
+    setTimeout(() => $('#ex-text').select(), 30);
+  } catch (e) { toast(e.message, true) }
+};
+$('#ex-copy').onclick = () => navigator.clipboard.writeText($('#ex-text').value).then(() => toast('скопировано — вставьте в «Импорт» на другом компьютере'), () => { $('#ex-text').select(); toast('не удалось скопировать — выделено, нажмите Cmd/Ctrl+C', true) });
 $('#im-text').addEventListener('input', renderImport);
 $('#im-go').onclick = async () => {
   const items = parseImport($('#im-text').value).filter(i => i.cfg && !i.skip), inst = $('#im-inst').checked;
   const jobs = []; let added = 0, failed = [];
   for (const {cfg} of items){
     try {
-      const r = await send('POST', '/api/servers', {name: cfg.name || '', host: cfg.host, port: cfg.port || 0, agentPort: cfg.agentPort || 9300, tags: cfg.tags || [], install: inst});
+      const r = await send('POST', '/api/servers', {name: cfg.name || '', host: cfg.host, port: cfg.port || 0, agentPort: cfg.agentPort || 9300, tags: cfg.tags || [],
+        trafficLimitGb: +cfg.trafficLimitGb || 0, trafficResetDay: +cfg.trafficResetDay || 0, trafficMode: cfg.trafficMode || 'sum', install: inst});
       added++; if (r.job) jobs.push([r.job, cfg.name || cfg.host]);
     } catch (e) { failed.push(`${cfg.name || cfg.host}: ${e.message}`) }
   }

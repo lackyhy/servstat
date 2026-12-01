@@ -130,6 +130,7 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/jobs/{id}", a.job)
 	mux.HandleFunc("GET /api/sshhosts", a.sshHosts)
 	mux.HandleFunc("GET /api/servers/{id}/share", a.share)
+	mux.HandleFunc("GET /api/export", a.exportAll)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": true})
 		go func() {
@@ -452,15 +453,44 @@ type shareConfig struct {
 	Port      int      `json:"port,omitempty"`
 	AgentPort int      `json:"agentPort,omitempty"`
 	Tags      []string `json:"tags,omitempty"`
+	// лимит трафика тарифа — чтобы при переносе на другой компьютер он не терялся
+	TrafficLimitGB  float64 `json:"trafficLimitGb,omitempty"`
+	TrafficResetDay int     `json:"trafficResetDay,omitempty"`
+	TrafficMode     string  `json:"trafficMode,omitempty"`
 }
 
 func shareCode(s Server) string {
-	c := shareConfig{V: 1, Name: s.Name, Host: s.Host, Port: s.Port, Tags: s.Tags}
+	c := shareConfig{V: 1, Name: s.Name, Host: s.Host, Port: s.Port, Tags: s.Tags,
+		TrafficLimitGB: s.TrafficLimitGB, TrafficResetDay: s.TrafficResetDay, TrafficMode: s.TrafficMode}
+	if c.TrafficMode == "sum" {
+		c.TrafficMode = ""
+	}
 	if s.AgentPort != 9300 {
 		c.AgentPort = s.AgentPort
 	}
 	b, _ := json.Marshal(c)
 	return "servstat:" + base64.RawURLEncoding.EncodeToString(b)
+}
+
+// exportAll — все серверы кодами servstat:… (по одному в строке, с названием в комментарии).
+// Тот же формат понимает «Импорт»: вставкой или загрузкой файла.
+func (a *API) exportAll(w http.ResponseWriter, r *http.Request) {
+	list := a.m.store.List()
+	var b strings.Builder
+	fmt.Fprintf(&b, "# servstat: %d серверов, экспорт %s\n# импорт: servstat → «Импорт» → вставить этот текст или загрузить файл\n", len(list), time.Now().Format("2006-01-02 15:04"))
+	codes := make([]string, 0, len(list))
+	for _, s := range list {
+		c := shareCode(s)
+		codes = append(codes, c)
+		fmt.Fprintf(&b, "%s  # %s\n", c, strings.ReplaceAll(s.Name, "\n", " "))
+	}
+	if r.URL.Query().Get("dl") == "1" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="servstat-servers-`+time.Now().Format("20060102")+`.txt"`)
+		w.Write([]byte(b.String()))
+		return
+	}
+	writeJSON(w, map[string]any{"count": len(list), "codes": codes, "text": b.String()})
 }
 
 func (a *API) share(w http.ResponseWriter, r *http.Request) {
