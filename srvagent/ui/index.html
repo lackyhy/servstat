@@ -44,6 +44,21 @@ main{padding:16px;max-width:1700px;margin:0 auto}
 .kpi .v{font:600 22px/1.2 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .v.sm{font-size:19px;line-height:1.36}
 .kpi .s .nw{white-space:nowrap}
+.kpi .s{overflow-wrap:anywhere}
+input[type=number]{-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* форма настроек 3x-ui */
+.xf{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center}
+.xf>label{color:var(--mute);font-size:12px;white-space:nowrap}
+.xf .ctl{display:flex;gap:8px;min-width:0}
+.xf .ctl input{flex:1;min-width:0;font-family:var(--mono)}
+.xf .ig{position:relative;flex:1;display:flex;min-width:0}
+.xf .ig input{padding-right:34px}
+.xf .ig button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mute);cursor:pointer;padding:4px 6px;border-radius:4px}
+.xf .ig button:hover{color:var(--acc);background:var(--panel2)}
+.xf .btn{white-space:nowrap}
+@media (max-width:560px){.xf{grid-template-columns:1fr}}
+
 .kpi .s{color:var(--mute);font-size:12px;margin-top:2px;font-family:var(--mono)}
 .chart{position:relative;height:150px}
 .chart canvas{width:100%;height:100%;display:block}
@@ -73,7 +88,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
 .f{cursor:pointer;border-bottom:1px dotted var(--dim)}.f:hover{color:var(--acc);border-bottom-color:var(--acc)}
 .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .tools .sp{flex:1}
-input[type=text],input[type=search],select{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;outline:none;min-width:0}
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;outline:none;min-width:0}
 input:focus,select:focus{border-color:var(--acc)}
 .btn{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 11px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--acc)}
@@ -599,7 +614,7 @@ function renderHeader(){
 }
 
 // подпись KPI из частей через « · »: перенос только между частями, точка остаётся в конце строки
-const subParts = sub => String(sub ?? '').split(' · ').map((x, i, a) => `<span class="nw">${x}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' ');
+const subParts = sub => !String(sub ?? '').includes(' · ') ? String(sub ?? '') : String(sub ?? '').split(' · ').map((x, i, a) => `<span class="nw">${x}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' ');
 
 // ---------- ОБЗОР ----------
 function renderOverview(){
@@ -1489,7 +1504,7 @@ function renderXUI(){
   const kv = (k, v) => v ? `<div class="mute">${k}</div><div>${v}</div>` : '';
   const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="mono">${priv(u)}</a>` : '';
   const p80 = r.port80 ? `порт 80 занят: <b>${esc(r.port80)}</b>${r.port80Stop ? ` (${esc(r.port80Unit)}) — на время проверки остановим и запустим обратно` : ' — остановить автоматически нельзя, освободите порт вручную'}` : 'порт 80 свободен';
-  el.innerHTML = `${r.err ? `<div class="card bad" style="margin-bottom:12px">${esc(r.err)}</div>` : ''}
+  const html = `${r.err ? `<div class="card bad" style="margin-bottom:12px">${esc(r.err)}</div>` : ''}
   <div class="grid g2">
     <div class="card"><h3>Панель</h3><div class="kv">
       ${kv('Адрес панели', link(r.panelUrl))}
@@ -1503,10 +1518,12 @@ function renderXUI(){
     </div></div>
     <div class="card"><h3>Настройки панели</h3>
       <div class="mute" style="font-size:12px;margin-bottom:10px">Применяется через <code>x-ui setting</code> и перезапуск x-ui. После смены порта или пути откройте панель по новому адресу; новый порт должен быть открыт в файрволе.</div>
-      <div class="tools"><input type="number" id="xu-port" placeholder="порт" min="1" max="65535" style="width:110px" value="${esc(st.webPort || '')}"><button class="btn" data-xus="port">Сменить порт</button></div>
-      <div class="tools"><input type="text" id="xu-path" placeholder="/путь/" style="width:220px;font-family:var(--mono)" spellcheck="false"><button class="btn" data-xus="path">Сменить путь</button><button class="btn xs" id="xu-genpath" title="случайный путь">⟳</button></div>
-      <div class="tools"><input type="text" id="xu-user" placeholder="новый логин" autocomplete="off" style="width:150px"><input type="password" id="xu-pass" placeholder="новый пароль (от 8)" autocomplete="new-password" style="width:170px"><button class="btn" data-xus="cred">Сменить</button></div>
-      ${st.twoFactorEnable === 'true' ? '<div class="tools"><button class="btn danger" data-xus="2fa">Сбросить 2FA</button></div>' : ''}
+      <div class="xf">
+        <label for="xu-port">Порт</label><div class="ctl"><input type="number" id="xu-port" min="1" max="65535" placeholder="${esc(st.webPort || '')}"></div><button class="btn" data-xus="port">Сменить</button>
+        <label for="xu-path">Путь</label><div class="ctl"><div class="ig"><input type="text" id="xu-path" placeholder="/новый-путь/" spellcheck="false"><button id="xu-genpath" title="случайный путь">⟳</button></div></div><button class="btn" data-xus="path">Сменить</button>
+        <label for="xu-user">Логин и пароль</label><div class="ctl"><input type="text" id="xu-user" placeholder="новый логин" autocomplete="off" spellcheck="false"><input type="password" id="xu-pass" placeholder="пароль, от 8 символов" autocomplete="new-password"></div><button class="btn" data-xus="cred">Сменить</button>
+        ${st.twoFactorEnable === 'true' ? '<label>2FA</label><div class="ctl mute" style="font-size:12px">включена</div><button class="btn danger" data-xus="2fa">Сбросить</button>' : ''}
+      </div>
     </div>
   </div>
   <div class="card" style="margin-top:12px"><h3>Сертификаты acme.sh <span class="r mute" style="font-size:12px">${r.acmeFound ? (r.acmeCron ? '<span class="ok">автопродление по cron включено</span>' : '<span class="warn">cron acme.sh не найден — автопродления нет</span>') : 'acme.sh не установлен'}</span></h3>
@@ -1528,6 +1545,12 @@ function renderXUI(){
       {k:'a', t:'', f: c => `<span style="white-space:nowrap"><button class="btn xs" data-xua="renew-certbot" data-n="${esc(c.name)}">Продлить</button> <button class="btn xs danger" data-xua="delete-certbot" data-n="${esc(c.name)}" title="удалить из certbot (если не нужен и ломает certbot.service)">Удалить</button></span>`},
     ], r.certbot, {keep: true})}</div>
     <div class="mute" style="font-size:12px;margin-top:6px">Если certbot падает из-за сертификата, который больше не нужен (домен смотрит на другой сервер), — удалите его здесь, и certbot.service перестанет падать.</div></div>` : ''}`;
+  // перерисовываем только при изменениях и не теряем то, что набрано в полях
+  if (el.dataset.h === html) return;
+  const keep = ['xu-port', 'xu-path', 'xu-user', 'xu-pass', 'xu-dom'].map(id => [id, $('#' + id)?.value || '']), focus = document.activeElement?.id;
+  el.innerHTML = html; el.dataset.h = html;
+  keep.forEach(([id, v]) => { if (v && $('#' + id)) $('#' + id).value = v });
+  if (focus && $('#' + focus)) $('#' + focus).focus();
   $('#xu-genpath').onclick = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); $('#xu-path').value = '/' + [...a].map(b => 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 57]).join('') + '/' };
   $('#xu-issue').onclick = () => { const d = $('#xu-dom').value.trim().toLowerCase(); if (!d){ toast('укажите домен', true); return } xuiRun({action: 'issue', domain: d}, `Выпустить сертификат Let's Encrypt для ${d}?\n\nДомен должен указывать на этот сервер. Файлы лягут в /root/cert/${d}/, после продлений x-ui будет перезапускаться.`, true) };
 }
