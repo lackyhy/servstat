@@ -458,7 +458,7 @@ const priv = t => `<span class="priv">${esc(t)}</span>`;
 const privOn = () => { try { return localStorage.getItem('hub.showPriv') === 'true' } catch { return false } };
 document.body.classList.toggle('showpriv', privOn());
 window.addEventListener('storage', e => { if (e.key === 'hub.showPriv') document.body.classList.toggle('showpriv', privOn()) });
-const fhost = (ip, port, proto) => ip ? `${fx('host '+ip, priv(ip.includes(':') ? `[${ip}]` : ip))}${port ? ':' + fx(((proto||'').startsWith('udp') ? 'udp' : 'tcp') + ' port ' + port, port) : ''}` : '';
+const fhost = (ip, port, proto) => ip ? `${fx('host '+ip, esc(ip.includes(':') ? `[${ip}]` : ip))}${port ? ':' + fx(((proto||'').startsWith('udp') ? 'udp' : 'tcp') + ' port ' + port, port) : ''}` : '';
 function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim() }
 
 // запоминаем, какие <details> пользователь открыл/закрыл — перерисовка их не сбрасывает
