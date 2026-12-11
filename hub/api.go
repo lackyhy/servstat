@@ -143,6 +143,8 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"runs": a.m.FleetExec(q.IDs, q.Cmd, q.Timeout)})
 	})
+	mux.HandleFunc("GET /api/metrics", a.metricsSeries)
+	mux.HandleFunc("GET /api/traffic/monthly", a.trafficMonthly)
 	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
 		q := strings.TrimSpace(r.URL.Query().Get("q"))
 		if q == "" {
@@ -543,3 +545,63 @@ func (a *API) share(w http.ResponseWriter, r *http.Request) {
 }
 
 func urlQuery(s string) string { return url.QueryEscape(s) }
+
+// metricsSeries — метрика по серверам за период: ?metric=cpu|mem|rx|tx|net|disk|load&range=24h&ids=a,b (или все)
+// либо &from=&to= в мс (приближение отрезка).
+func (a *API) metricsSeries(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	metric := q.Get("metric")
+	if _, ok := metricIdx[metric]; !ok && metric != "net" {
+		writeErr(w, 400, "неизвестная метрика")
+		return
+	}
+	to := time.Now().UnixMilli()
+	d, err := time.ParseDuration(q.Get("range"))
+	if err != nil || d <= 0 || d > 400*24*time.Hour {
+		d = 24 * time.Hour
+	}
+	from := to - d.Milliseconds()
+	if f, err := strconv.ParseInt(q.Get("from"), 10, 64); err == nil && f > 0 {
+		from = f
+		if t, err := strconv.ParseInt(q.Get("to"), 10, 64); err == nil && t > f {
+			to = t
+		}
+	}
+	want := map[string]bool{}
+	for _, id := range strings.Split(q.Get("ids"), ",") {
+		if id != "" {
+			want[id] = true
+		}
+	}
+	out := []seriesOut{}
+	for _, s := range a.m.store.List() {
+		if len(want) > 0 && !want[s.ID] {
+			continue
+		}
+		pts := a.m.metrics.Series(s.ID, metric, from, to, 600)
+		if pts == nil {
+			pts = [][2]float64{}
+		}
+		out = append(out, seriesOut{ID: s.ID, Name: s.Name, Points: pts})
+	}
+	writeJSON(w, map[string]any{"metric": metric, "from": from, "to": to, "series": out})
+}
+
+// trafficMonthly — трафик серверов по месяцам (по дням от агентов, хранится в хабе бессрочно).
+func (a *API) trafficMonthly(w http.ResponseWriter, r *http.Request) {
+	type row struct {
+		ID     string               `json:"id"`
+		Name   string               `json:"name"`
+		Months map[string][2]uint64 `json:"months"`
+	}
+	out := []row{}
+	months := map[string]bool{}
+	for _, s := range a.m.store.List() {
+		m := a.m.metrics.Monthly(s.ID)
+		for k := range m {
+			months[k] = true
+		}
+		out = append(out, row{ID: s.ID, Name: s.Name, Months: m})
+	}
+	writeJSON(w, map[string]any{"servers": out, "months": sortedKeys(months)})
+}

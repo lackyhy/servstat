@@ -260,6 +260,7 @@ type Manager struct {
 	nodes   map[string]*Node
 	jobs    *Jobs
 	client  *http.Client
+	metrics *metricStore
 }
 
 func NewManager(st *Store, pidFile string) *Manager {
@@ -267,7 +268,7 @@ func NewManager(st *Store, pidFile string) *Manager {
 	if os.MkdirAll(logDir, 0o700) != nil {
 		logDir = ""
 	}
-	return &Manager{store: st, pidFile: pidFile, logDir: logDir, nodes: map[string]*Node{}, jobs: NewJobs(),
+	return &Manager{store: st, pidFile: pidFile, logDir: logDir, nodes: map[string]*Node{}, jobs: NewJobs(), metrics: newMetricStore(filepath.Dir(pidFile)),
 		client: &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second}}}
 }
 
@@ -349,6 +350,7 @@ func (m *Manager) StopAll() {
 	for _, n := range nodes {
 		n.killTunnel()
 	}
+	m.metrics.saveAll()
 	os.Remove(m.pidFile)
 }
 
@@ -631,6 +633,10 @@ func (n *Node) poll(s Server) {
 		n.clog.addf(lvlOK, "agent", "на связи: агент %s, %s, туннель 127.0.0.1:%d → сервер:%d", sum.Version, sum.OS, s.LocalPort, s.AgentPort)
 	}
 	n.sum, n.pollErr, n.lastOK, n.fails = sum, "", time.Now(), 0
+	n.m.metrics.feed(s.ID, sum, time.Now())
+	if sum.Has("history") {
+		go n.m.metrics.backfillFrom(s.ID, s.LocalPort)
+	}
 	needSvc := time.Since(n.svcAt) > 60*time.Second
 	if needSvc {
 		n.svcAt = time.Now()

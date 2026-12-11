@@ -14,6 +14,7 @@
     <div class="hstats" id="hstats"></div>
     <span class="sp"></span>
     <input type="search" id="gq" placeholder="найти на всех серверах: порт, IP, процесс…" title="Enter — искать по всем серверам" style="width:clamp(140px,22vw,260px)">
+    <a class="btn" href="#/fleet" title="общие графики: трафик всех серверов, сравнение, тренды за месяцы">Графики</a>
     <a class="btn" href="#/cmd" title="выполнить команду сразу на нескольких серверах">Команды</a>
     <button class="btn warn" id="updAll" style="display:none"></button>
     <button class="btn" id="privBtn" title="показать / скрыть адреса серверов"><svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
@@ -55,6 +56,21 @@
     </div>
     <div class="tools" id="cm-bar" style="display:none"><span id="cm-sum" class="mute"></span><span class="sp"></span><label class="mono" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="cm-errs"> только с ошибками</label></div>
     <div class="cm-out" id="cm-out"></div>
+  </section>
+
+  <section id="fleet">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a>
+      <div class="seg" id="fl-metric"><button data-v="net" class="on">Трафик</button><button data-v="rx">↓ приём</button><button data-v="tx">↑ отдача</button><button data-v="cpu">CPU</button><button data-v="mem">Память</button><button data-v="disk">Диск</button><button data-v="load">Нагрузка</button></div>
+      <div class="seg" id="fl-range"><button data-v="6h">6 ч</button><button data-v="24h" class="on">сутки</button><button data-v="168h">неделя</button><button data-v="720h">месяц</button><button data-v="8760h">год</button></div>
+      <div class="seg" id="fl-mode" title="для трафика: отдельные линии или сумма стопкой"><button data-v="lines" class="on">по серверам</button><button data-v="stack">сумма</button></div>
+      <span class="zoombar" id="fl-zoom"><span>масштаб:</span><b id="fl-zoom-r"></b><button class="btn xs" id="fl-zoom-x">⟲ сбросить</button></span>
+      <span class="sp"></span><span class="mute" style="font-size:11px">протяните по графику — приблизить · клик по серверу в легенде — скрыть</span></div>
+    <div class="card"><div class="fl-legend" id="fl-legend"></div><div class="fl-chart" id="fl-chart"><canvas></canvas><div class="sel"></div><div class="xh"></div><div class="tip"></div></div>
+      <div class="mute" id="fl-note" style="font-size:12px;margin-top:6px"></div></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card"><h3>Сравнение за период</h3><div class="tw" id="fl-cmp"></div></div>
+      <div class="card"><h3>Трафик по месяцам <span class="mute" style="font-weight:400;text-transform:none;letter-spacing:0">приём + отдача, по данным агентов</span></h3><div class="tw" id="fl-months"></div></div>
+    </div>
   </section>
 
   <section id="search">

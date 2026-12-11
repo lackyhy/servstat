@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -109,5 +110,32 @@ func TestShareCodeRoundTrip(t *testing.T) {
 	c, err := decodeShareCode(shareCode(s))
 	if err != nil || c.Host != s.Host || c.Port != 8998 || c.AgentPort != 0 || c.TrafficLimitGB != 3000 || c.TrafficMode != "out" {
 		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+func TestMetricStore(t *testing.T) {
+	ms := newMetricStore(t.TempDir())
+	base := time.Date(2026, 12, 10, 10, 0, 0, 0, time.Local)
+	for i := 0; i < 3*60*20; i++ { // 3 часа опросов раз в 3 с
+		ts := base.Add(time.Duration(i) * 3 * time.Second)
+		ms.feed("a", &Summary{CPU: 50, Mem: 40, Rx: 1000, Tx: 500, DiskMax: 30,
+			Usage: []DayUsage{{D: "2026-11-30", Rx: 1e9, Tx: 2e9}, {D: "2026-12-10", Rx: 3e9, Tx: 1e9}}}, ts)
+	}
+	s := ms.get("a")
+	if len(s.Min) < 170 || len(s.Hour) < 2 {
+		t.Fatalf("минут %d, часов %d", len(s.Min), len(s.Hour))
+	}
+	pts := ms.Series("a", "net", base.UnixMilli(), base.Add(3*time.Hour).UnixMilli(), 50)
+	if len(pts) == 0 || len(pts) > 51 || pts[0][1] != 1500 {
+		t.Fatalf("серия: %d точек, первая %v", len(pts), pts[0])
+	}
+	m := ms.Monthly("a")
+	if m["2026-11"] != [2]uint64{1e9, 2e9} || m["2026-12"] != [2]uint64{3e9, 1e9} {
+		t.Errorf("по месяцам: %v", m)
+	}
+	ms.saveAll()
+	ms2 := newMetricStore(filepath.Dir(ms.dir))
+	if len(ms2.get("a").Min) != len(s.Min) {
+		t.Error("после сохранения и загрузки точки не совпали")
 	}
 }
