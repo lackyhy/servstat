@@ -65,6 +65,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chart canvas{width:100%;height:100%;display:block}
 .chart .tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 8px;font:12px var(--mono);white-space:nowrap;display:none;z-index:3}
 .chart .xh{position:absolute;top:8px;bottom:18px;width:1px;background:var(--line2);display:none;pointer-events:none}
+.chart.zoomable{cursor:crosshair;user-select:none}
+.chart .sel{position:absolute;top:8px;bottom:18px;background:rgba(90,169,255,.14);border-left:1px solid var(--acc);border-right:1px solid var(--acc);display:none;pointer-events:none}
+.zoombar{display:none;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
+.zoombar.on{display:inline-flex}
+.zoombar b{color:var(--text);font:600 12px var(--mono)}
 .legend{display:flex;gap:12px;font-size:12px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
 .legend span::before{content:"";display:inline-block;width:10px;height:3px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:middle}
 .tw{overflow:auto;max-width:100%}
@@ -226,7 +231,9 @@ pre.hex{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
   <div class="grid g-kpi" id="ov-kpi"></div>
   <div class="tools" style="margin:12px 0 0"><span class="mute">Графики за</span>
     <div class="seg" id="ov-rng"><button data-v="10m">10 мин</button><button data-v="1h">час</button><button data-v="24h">сутки</button><button data-v="168h">неделю</button><button data-v="720h">30 дней</button></div>
-    <span class="mute" id="ov-rngh" style="font-size:12px"></span></div>
+    <span class="mute" id="ov-rngh" style="font-size:12px"></span>
+    <span class="zoombar" id="ov-zoom"><span>масштаб:</span><b id="ov-zoom-r"></b><button class="btn xs" id="ov-zoom-x" title="вернуть обычный вид (или двойной клик по графику)">⟲ сбросить масштаб</button></span>
+    <span class="sp"></span><span class="dim" style="font-size:11px">зажмите и протяните по графику — приблизить отрезок</span></div>
   <div class="grid g3" style="margin-top:12px">
     <div class="card"><h3>CPU и память, %</h3><div class="legend"><span style="--c:var(--acc)">CPU</span><span style="--c:var(--lo)">Память</span></div><div class="chart" id="ch-cpu"></div></div>
     <div class="card"><h3>Сеть (без lo)</h3><div class="legend"><span style="--c:var(--in)">приём</span><span style="--c:var(--out)">отдача</span></div><div class="chart" id="ch-net"></div></div>
@@ -550,9 +557,16 @@ document.addEventListener('click', e => {
 });
 
 // ---------- графики ----------
+// график по времени: X — время (opts.t0..opts.t1, иначе от первой до последней точки),
+// разрывы в данных не соединяются, графики одной группы (opts.group) показывают общую линию наведения,
+// протяжка мышью по графику с opts.onZoom — выделить отрезок и приблизить его
+const chartGroups = {};
+function fSpanT(span){ return span <= 3600e3 ? fT : span <= 864e5 ? (ms => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }) : fTD }
 function chart(el, t, series, fmt, opts = {}){
   let cv = el.querySelector('canvas');
-  if (!cv){ el.innerHTML = '<canvas></canvas><div class="xh"></div><div class="tip"></div>'; cv = el.querySelector('canvas'); bindHover(el) }
+  if (!cv){ el.innerHTML = '<canvas></canvas><div class="sel"></div><div class="xh"></div><div class="tip"></div>'; cv = el.querySelector('canvas'); bindHover(el) }
+  if (opts.group){ (chartGroups[opts.group] = chartGroups[opts.group] || new Set()).add(el); el._group = opts.group }
+  el._onZoom = opts.onZoom || null; el.classList.toggle('zoomable', !!opts.onZoom);
   const dpr = window.devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
   if (!w) return;
   cv.width = w * dpr; cv.height = h * dpr;
@@ -563,32 +577,75 @@ function chart(el, t, series, fmt, opts = {}){
   g.font = '10px ' + css('--mono');
   let lw = 0; for (let i = 0; i <= 3; i++) lw = Math.max(lw, g.measureText(fmt(max * i / 3)).width);
   const P = {l: Math.ceil(lw) + 12, r: 6, t: 8, b: 18};
-  const X = i => P.l + (t.length > 1 ? i / (t.length - 1) : 0) * (w - P.l - P.r);
+  const t0 = opts.t0 ?? (t.length ? t[0] : 0), t1 = opts.t1 ?? (t.length ? t[t.length - 1] : 1), span = Math.max(1, t1 - t0);
+  const X = tm => P.l + (tm - t0) / span * (w - P.l - P.r);
   const Y = v => h - P.b - Math.min(v, max) / max * (h - P.t - P.b);
   g.font = '10px ' + css('--mono'); g.fillStyle = css('--dim'); g.strokeStyle = css('--line'); g.lineWidth = 1;
   for (let i = 0; i <= 3; i++){ const v = max * i / 3, y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(P.l, y); g.lineTo(w - P.r, y); g.stroke(); g.textAlign = 'right'; g.fillText(fmt(v), P.l - 6, y + 3) }
-  const tf = opts.tf || fT;
-  if (t.length){ g.textAlign = 'left'; g.fillText(tf(t[0]), P.l, h - 4); g.textAlign = 'right'; g.fillText(tf(t[t.length-1]), w - P.r, h - 4) }
+  const tf = opts.tf || fSpanT(span);
+  if (t.length){ g.textAlign = 'left'; g.fillText(tf(t0), P.l, h - 4); g.textAlign = 'right'; g.fillText(tf(t1), w - P.r, h - 4); if (span > 0 && w > 420){ g.textAlign = 'center'; g.fillText(tf(t0 + span / 2), P.l + (w - P.l - P.r) / 2, h - 4) } }
+  // разрыв — промежуток больше 3 обычных шагов (агент был выключен, сеть пропадала)
+  const steps = []; for (let i = 1; i < t.length; i++) steps.push(t[i] - t[i - 1]);
+  steps.sort((a, b) => a - b);
+  const gap = (steps[steps.length >> 1] || 2000) * 3.5;
+  g.save(); g.beginPath(); g.rect(P.l, 0, w - P.l - P.r, h); g.clip();
   for (const s of series){
     if (!s.v.length) continue;
     const c = css(s.c);
-    g.beginPath(); s.v.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)));
-    g.strokeStyle = c; g.lineWidth = 1.5; g.stroke();
-    if (s.fill !== false){ g.lineTo(X(s.v.length - 1), Y(0)); g.lineTo(X(0), Y(0)); g.closePath(); g.globalAlpha = .12; g.fillStyle = c; g.fill(); g.globalAlpha = 1 }
+    let seg = [];
+    const flush = () => {
+      if (!seg.length) return;
+      g.beginPath(); seg.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y));
+      g.strokeStyle = c; g.lineWidth = 1.5; g.stroke();
+      if (s.fill !== false && seg.length > 1){ g.lineTo(seg[seg.length - 1][0], Y(0)); g.lineTo(seg[0][0], Y(0)); g.closePath(); g.globalAlpha = .12; g.fillStyle = c; g.fill(); g.globalAlpha = 1 }
+      seg = [];
+    };
+    s.v.forEach((v, i) => { if (i && t[i] - t[i - 1] > gap) flush(); seg.push([X(t[i]), Y(v)]) });
+    flush();
   }
-  el._c = {t, series, fmt, X, P, w, tf};
+  g.restore();
+  el._c = {t, series, fmt, X, P, w, tf, t0, t1, span};
+}
+// ближайшая точка по времени
+function nearestIdx(t, tm){ let lo = 0, hi = t.length - 1; while (lo < hi){ const m = (lo + hi) >> 1; if (t[m] < tm) lo = m + 1; else hi = m } return lo > 0 && Math.abs(t[lo - 1] - tm) < Math.abs(t[lo] - tm) ? lo - 1 : lo }
+function showAt(el, tm){
+  const c = el._c, xh = el.querySelector('.xh'), tip = el.querySelector('.tip');
+  if (!c || !c.t.length || tm < c.t0 - c.span * .02 || tm > c.t1 + c.span * .02){ xh.style.display = tip.style.display = 'none'; return }
+  const i = nearestIdx(c.t, tm), x = c.X(c.t[i]), r = el.getBoundingClientRect();
+  xh.style.display = tip.style.display = 'block'; xh.style.left = x + 'px';
+  tip.innerHTML = `<div class="mute">${fTD(c.t[i]).slice(0, 6)}${fT(c.t[i])}</div>` + c.series.map(s => `<div><span style="color:${css(s.c)}">●</span> ${s.n}: ${c.fmt(s.v[i] || 0)}</div>`).join('');
+  const tw = tip.offsetWidth; tip.style.left = (x + 12 + tw > r.width ? x - tw - 12 : x + 12) + 'px'; tip.style.top = '8px';
 }
 function bindHover(el){
+  const others = () => el._group ? [...chartGroups[el._group]].filter(x => document.body.contains(x)) : [el];
+  const tmAt = e => { const c = el._c, r = el.getBoundingClientRect(); return c.t0 + (e.clientX - r.left - c.P.l) / (c.w - c.P.l - c.P.r) * c.span };
+  let drag = null;
   el.addEventListener('mousemove', e => {
     const c = el._c; if (!c || !c.t.length) return;
-    const r = el.getBoundingClientRect(), x = e.clientX - r.left;
-    const i = Math.max(0, Math.min(c.t.length - 1, Math.round((x - c.P.l) / (c.w - c.P.l - c.P.r) * (c.t.length - 1))));
-    const xh = el.querySelector('.xh'), tip = el.querySelector('.tip');
-    xh.style.display = tip.style.display = 'block'; xh.style.left = c.X(i) + 'px';
-    tip.innerHTML = `<div class="mute">${(c.tf || fT)(c.t[i])}</div>` + c.series.map(s => `<div><span style="color:${css(s.c)}">●</span> ${s.n}: ${c.fmt(s.v[i] || 0)}</div>`).join('');
-    const tw = tip.offsetWidth; tip.style.left = (c.X(i) + 12 + tw > r.width ? c.X(i) - tw - 12 : c.X(i) + 12) + 'px'; tip.style.top = '8px';
+    const tm = tmAt(e);
+    if (drag){
+      const r = el.getBoundingClientRect(), x = Math.max(c.P.l, Math.min(c.w - c.P.r, e.clientX - r.left)), sel = el.querySelector('.sel');
+      drag.x1 = x; drag.t1 = tm;
+      sel.style.display = 'block'; sel.style.left = Math.min(drag.x0, x) + 'px'; sel.style.width = Math.abs(x - drag.x0) + 'px';
+    }
+    others().forEach(o => showAt(o, tm));
   });
-  el.addEventListener('mouseleave', () => { el.querySelector('.xh').style.display = el.querySelector('.tip').style.display = 'none' });
+  el.addEventListener('mouseleave', () => { if (!drag) others().forEach(o => { o.querySelector('.xh').style.display = o.querySelector('.tip').style.display = 'none' }) });
+  el.addEventListener('mousedown', e => {
+    if (!el._onZoom || e.button !== 0 || !el._c || !el._c.t.length) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left;
+    drag = {x0: Math.max(el._c.P.l, x), t0: tmAt(e), x1: x, t1: tmAt(e)};
+    const up = () => {
+      document.removeEventListener('mouseup', up);
+      const d = drag; drag = null; el.querySelector('.sel').style.display = 'none';
+      if (!d || Math.abs(d.x1 - d.x0) < 8) return; // просто клик — не масштабируем
+      const a = Math.max(el._c.t0, Math.min(d.t0, d.t1)), b = Math.min(el._c.t1, Math.max(d.t0, d.t1));
+      if (b - a >= 10e3) el._onZoom(a, b); // меньше 10 секунд не приближаем — там 5 точек
+    };
+    document.addEventListener('mouseup', up);
+  });
+  el.addEventListener('dblclick', () => { if (el._onZoom) el._onZoom(null) });
 }
 function bars(items, fmt, color){
   if (!items.length) return '<div class="empty">нет данных</div>';
@@ -604,7 +661,7 @@ const S = {
   pk: {since: 0, rows: [], paused: false, init: false},
   collapsed: new Set(store.get('collapsed', [])), docker: null, images: null, showImages: false, drTimer: null,
   ssh: null, fw: null, logFiles: null,
-  ovRange: store.get('ovRange', '10m'), hist: null, histT: 0, certs: null, certT: 0, ipi: null, ipT: 0,
+  ovZoom: null, zhist: null, ovRange: store.get('ovRange', '10m'), hist: null, histT: 0, certs: null, certT: 0, ipi: null, ipT: 0,
   xray: null, fs: null, edDirty: false, term: null, xui: null, xuiT: 0,
 };
 
@@ -639,11 +696,24 @@ function renderOverview(){
     kpi('Сеть', `<span class="in">↓${fBit(last.rx)}</span>`, `<span class="out">↑ ${fBit(last.tx)}</span>`) +
     kpi('Диск I/O', fBs((last.dr || 0) + (last.dw || 0)), `чт ${fBs(last.dr)} · зап ${fBs(last.dw)}`) +
     kpi('Диск занят', fPct(fsMax), s.fs.map(f => `${esc(f.mount)} ${fPct(f.used / f.total * 100)}`).join(' · '), fsMax > 90 ? 'bad' : fsMax > 80 ? 'warn' : '');
-  const long = S.ovRange !== '10m' && S.hist, hh = long ? S.hist.points : h, copt = long ? {tf: S.ovRange === '1h' ? fT : fTD} : {};
+  // масштаб (протяжка мышью): последние 10 мин — живые точки каждые 2 с, глубже — долгая история
+  const Z = S.ovZoom, liveFrom = h.length ? h[0].t : Date.now();
+  let long = S.ovRange !== '10m' && S.hist, hh = long ? S.hist.points : h, copt = {group: 'ov', onZoom: ovZoom};
+  if (Z){
+    if (Z.t0 < liveFrom) zoomHist(Z); // отрезок ушёл из живых 10 минут (или был глубже) — нужна долгая история
+    const src = Z.t0 >= liveFrom ? h : (S.zhist && S.zhist.key === Z.key ? S.zhist.points : []);
+    hh = src.filter(x => x.t >= Z.t0 && x.t <= Z.t1);
+    copt = {...copt, t0: Z.t0, t1: Z.t1};
+    long = false;
+    const step = Z.t0 >= liveFrom ? '2 с' : S.zhist?.step >= 600 ? '10 мин' : 'минуту';
+    $('#ov-zoom-r').textContent = `${fTD(Z.t0)}:${pad2(new Date(Z.t0).getSeconds())} – ${fT(Z.t1)} (${fDur((Z.t1 - Z.t0) / 1000)}, точка = ${step})`;
+  }
+  $('#ov-zoom').classList.toggle('on', !!Z);
+  $('#ov-rngh').style.display = Z ? 'none' : '';
   // сколько истории реально есть: агент копит её с момента обновления
   const want = {'1h': 3600e3, '24h': 864e5, '168h': 6048e5, '720h': 2592e6}[S.ovRange] || 0;
   const have = hh.length ? Date.now() - hh[0].t : 0;
-  $('#ov-rngh').innerHTML = long ? (hh.length ? `точка = среднее за ${S.hist.step >= 600 ? '10 мин' : 'минуту'}${have < want * .9 ? ` · <span class="warn">есть данные только за ${fDur(have / 1000)}</span> — агент копит историю с момента обновления (${new Date(hh[0].t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})})` : ''}` : '<span class="warn">история ещё копится</span> — агент пишет её с момента обновления') : '';
+  if (!Z) $('#ov-rngh').innerHTML = long ? (hh.length ? `точка = среднее за ${S.hist.step >= 600 ? '10 мин' : 'минуту'}${have < want * .9 ? ` · <span class="warn">есть данные только за ${fDur(have / 1000)}</span> — агент копит историю с момента обновления (${new Date(hh[0].t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})})` : ''}` : '<span class="warn">история ещё копится</span> — агент пишет её с момента обновления') : '';
   const t = hh.map(x => x.t);
   chart($('#ch-cpu'), t, [{n:'CPU', c:'--acc', v:hh.map(x => x.cpu)}, {n:'Память', c:'--lo', v:hh.map(x => x.mem), fill:false}], v => v.toFixed(0) + '%', {max: 100, ...copt});
   chart($('#ch-net'), t, [{n:'приём', c:'--in', v:hh.map(x => x.rx)}, {n:'отдача', c:'--out', v:hh.map(x => x.tx)}], fBit, copt);
@@ -1440,7 +1510,24 @@ function renderIPs(){
       ${x.ptr ? `<div class="dim" style="font-family:var(--mono)">PTR ${priv(x.ptr)}</div>` : ''}<div>${bl}</div></div>`;
   }).join('') + (r.checking ? '<div class="mute" style="font-size:12px;margin-top:6px">проверяю…</div>' : '');
 }
-$('#ov-rng').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.ovRange = b.dataset.v; store.set('ovRange', S.ovRange); setSeg('#ov-rng', S.ovRange); S.histT = 0; S.hist = null; refreshNow() });
+$('#ov-rng').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.ovZoom = null; S.zhist = null; S.ovRange = b.dataset.v; store.set('ovRange', S.ovRange); setSeg('#ov-rng', S.ovRange); S.histT = 0; S.hist = null; refreshNow() });
+// ---------- масштаб графиков обзора ----------
+function ovZoom(a, b){
+  if (a == null){ S.ovZoom = null; S.zhist = null; setSeg('#ov-rng', S.ovRange); renderOverview(); return }
+  S.ovZoom = {t0: a, t1: b, key: a + ':' + b};
+  $$('#ov-rng button').forEach(x => x.classList.remove('on'));
+  renderOverview();
+}
+// долгая история для отрезка: до суток — поминутная, глубже — 10-минутная
+function zoomHist(Z){
+  if ((S.zhist && S.zhist.key === Z.key) || S.zhistLoading === Z.key) return;
+  S.zhistLoading = Z.key;
+  const range = Date.now() - Z.t0 <= 864e5 ? '24h' : '720h';
+  api('api/history?range=' + range).then(d => { if (S.ovZoom?.key === Z.key){ S.zhist = {...d, key: Z.key}; renderOverview() } })
+    .catch(e => toast(e.message, true)).finally(() => { if (S.zhistLoading === Z.key) S.zhistLoading = null });
+}
+$('#ov-zoom-x').onclick = () => ovZoom(null);
+
 $('#ov-cert-re').onclick = async () => { $('#ov-certs').innerHTML = '<div class="empty">проверяю…</div>'; try { S.certs = await api('api/certs?force=1'); S.certT = Date.now(); renderCerts() } catch (e) { toast(e.message, true) } };
 function renderDomains(list){
   const el = $('#ov-doms'); if (!list){ return }
