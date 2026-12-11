@@ -19,7 +19,7 @@ import (
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "0.3.0"
+const hubVersion = "1.0.0"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")
