@@ -61,7 +61,7 @@ type srvMetrics struct {
 	am, ah     macc
 	dirty      bool
 	Backfilled bool      `json:"backfilled,omitempty"` // история агента уже подтянута
-	tried      time.Time // последняя попытка — повторяем не чаще раза в 10 минут
+	tried      time.Time // последняя попытка — повторяем не чаще раза в 2 минуты (агент мог перезапускаться)
 }
 
 type metricStore struct {
@@ -178,7 +178,7 @@ func (ms *metricStore) feed(id string, sum *Summary, now time.Time) {
 func (ms *metricStore) backfillFrom(id string, port int) {
 	s := ms.get(id)
 	s.mu.Lock()
-	if s.Backfilled || time.Since(s.tried) < 10*time.Minute {
+	if s.Backfilled || time.Since(s.tried) < 2*time.Minute {
 		s.mu.Unlock()
 		return
 	}
