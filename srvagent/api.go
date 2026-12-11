@@ -119,6 +119,14 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, l)
 	})
+	mux.HandleFunc("GET /api/fs/sizes", func(w http.ResponseWriter, r *http.Request) {
+		d, err := DirSizesOf(r.URL.Query().Get("path"))
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, d)
+	})
 	mux.HandleFunc("GET /api/fs/read", func(w http.ResponseWriter, r *http.Request) {
 		t, err := ReadText(r.URL.Query().Get("path"))
 		if err != nil {

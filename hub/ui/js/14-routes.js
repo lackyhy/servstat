@@ -5,11 +5,13 @@ function route(){
   if (m){
     const prev = S.route;
     S.route = {id: m[1], tab: m[2] || ''};
-    document.body.classList.add('srvmode'); document.body.classList.remove('cmdmode', 'searchmode', 'fleetmode');
+    document.body.classList.add('srvmode'); document.body.classList.remove('cmdmode', 'searchmode', 'fleetmode', 'settingsmode');
     if (prev.id !== m[1] || (m[2] && prev.tab !== m[2])) $('#frame').src = `/s/${m[1]}/` + (m[2] ? '#' + m[2] : '');
     renderSrv();
-  } else if (h === 'cmd' || h === 'fleet' || h.startsWith('search')){
-    S.route = {page: h === 'cmd' ? 'cmd' : h === 'fleet' ? 'fleet' : 'search'};
+  } else if (h === 'cmd' || h === 'fleet' || h === 'settings' || h.startsWith('search')){
+    S.route = {page: h === 'cmd' ? 'cmd' : h === 'fleet' ? 'fleet' : h === 'settings' ? 'settings' : 'search'};
+    document.body.classList.toggle('settingsmode', h === 'settings');
+    if (h === 'settings') settingsLoad();
     document.body.classList.remove('srvmode');
     document.body.classList.toggle('cmdmode', h === 'cmd');
     document.body.classList.toggle('fleetmode', h === 'fleet');
@@ -17,11 +19,11 @@ function route(){
     if (h === 'fleet') fleetLoad();
     $('#frame').src = 'about:blank';
     if (h === 'cmd') renderCmd();
-    else if (h === 'fleet') {}
+    else if (h === 'fleet' || h === 'settings') {}
     else { const q = decodeURIComponent(h.replace(/^search\/?/, '')); if (q && q !== S.searchQ) runSearch(q) }
   } else {
     S.route = {};
-    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode');
+    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode');
     $('#frame').src = 'about:blank';
     if (h === 'add'){ history.replaceState(null, '', '#/'); openEdit() }
     if (h === 'import'){ history.replaceState(null, '', '#/'); openImport() }

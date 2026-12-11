@@ -4,13 +4,23 @@
   --acc:#5aa9ff;--in:#45c08a;--out:#f0a04b;--lo:#9b8cf2;--bad:#ff6363;--warn:#f2c94c;--ok:#45c08a;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --code:#090c0f;color-scheme:dark;
 }
+
+/* светлая тема (Настройки хаба → Внешний вид); акцент задаётся там же */
+:root[data-theme="light"]{
+  --bg:#f4f6f9;--panel:#ffffff;--panel2:#eef2f6;--line:#dfe5ec;--line2:#cdd6e0;
+  --text:#1b2330;--mute:#586676;--dim:#8794a3;
+  --acc:#1f6fd1;--in:#16935b;--out:#c76d0a;--lo:#6a58d4;--bad:#d23a3a;--warn:#a87c00;--ok:#16935b;
+  --code:#f2f5f9;color-scheme:light;
+}
+:root[data-theme="light"] .btn.pri,:root[data-theme="light"] .seg button.on{color:#fff}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--sans)}
 a{color:var(--acc)}
 button,input,select{font:inherit;color:inherit}
 .mono,td,code,pre{font-family:var(--mono);font-size:12px}
-header.top{position:sticky;top:0;z-index:20;background:rgba(12,15,19,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:14px;padding:8px 16px;flex-wrap:wrap}
 .brand{font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
 .brand i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
@@ -120,7 +130,7 @@ label.chk{display:flex;align-items:center;gap:6px;color:var(--mute);cursor:point
 .cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 16px}
 td.grow{width:99%}
 .cores div{font:12px var(--mono);color:var(--mute)}
-pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);border-radius:6px;max-height:72vh;overflow:auto;white-space:pre-wrap;word-break:break-all;line-height:1.5}
+pre.log{margin:0;padding:10px;background:var(--code);border:1px solid var(--line);border-radius:6px;max-height:72vh;overflow:auto;white-space:pre-wrap;word-break:break-all;line-height:1.5}
 pre.log .e{color:var(--bad)}pre.log .w{color:var(--warn)}pre.log mark{background:rgba(90,169,255,.3);color:inherit}
 /* трафик по дням */
 .ubars{display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:8px}
@@ -143,9 +153,9 @@ pre.log .e{color:var(--bad)}pre.log .w{color:var(--warn)}pre.log mark{background
 #fs-path{flex:1;min-width:220px;font-family:var(--mono)}
 #fs-tbl td.nm{font-family:var(--mono)}
 #fs-tbl tr.dir td.nm{color:var(--acc)}
-#fs-ed{width:100%;min-height:calc(100vh - 210px);resize:vertical;background:#090c0f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.5 var(--mono);tab-size:4;white-space:pre;overflow:auto}
+#fs-ed{width:100%;min-height:calc(100vh - 210px);resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.5 var(--mono);tab-size:4;white-space:pre;overflow:auto}
 /* терминал */
-#term-box{height:calc(100vh - 190px);min-height:300px;background:#090c0f;border:1px solid var(--line);border-radius:8px;padding:6px;overflow:hidden}
+#term-box{height:calc(100vh - 190px);min-height:300px;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px;overflow:hidden}
 #term-box .xterm{height:100%}
 /* IP и имя хоста размыты по умолчанию; видно при наведении или кнопкой-глазом (общая с хабом) */
 .priv{filter:blur(4px);transition:filter .15s;clip-path:inset(0 round 2px);-webkit-clip-path:inset(0 round 2px)}
@@ -178,7 +188,7 @@ details summary{cursor:pointer;color:var(--mute);margin:6px 0}
 .tree{color:var(--dim);white-space:pre;font-family:var(--mono)}
 .tg{display:inline-block;width:14px;color:var(--acc);cursor:pointer;user-select:none}
 tr.grp td{background:var(--panel2);font-weight:600;border-bottom:1px solid var(--line2)}
-pre.hex{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);border-radius:6px;overflow:auto;font-size:11.5px;line-height:1.45}
+pre.hex{margin:0;padding:10px;background:var(--code);border:1px solid var(--line);border-radius:6px;overflow:auto;font-size:11.5px;line-height:1.45}
 .lay{border:1px solid var(--line);border-radius:6px;margin-bottom:8px}
 .lay>summary{padding:6px 10px;background:var(--panel2);border-radius:6px;color:var(--text);font-weight:600;margin:0}
 .lay .kv{padding:8px 10px}

@@ -14,7 +14,7 @@ async function termOpen(){
     }
   } catch (e) { $('#tm-st').innerHTML = `<span class="bad">${esc(e.message)} — нужен интернет на этом компьютере (xterm.js с cdn.jsdelivr.net)</span>`; return }
   const t = new Terminal({fontFamily: css('--mono') || 'monospace', fontSize: +$('#tm-fs').value, cursorBlink: true, scrollback: 10000, allowProposedApi: true,
-    theme: {background: '#090c0f', foreground: css('--text'), cursor: css('--acc'), selectionBackground: 'rgba(90,169,255,.35)'}});
+    theme: {background: css('--code'), foreground: css('--text'), cursor: css('--acc'), selectionBackground: 'rgba(90,169,255,.35)'}});
   const fit = new FitAddon.FitAddon(); t.loadAddon(fit);
   t.open($('#term-box')); fit.fit();
   S.term = {t, fit, ws: null};

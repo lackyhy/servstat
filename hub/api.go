@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -72,7 +73,7 @@ func (a *API) routes(mux *http.ServeMux) {
 		n.mu.Lock()
 		busy := n.backupBusy
 		n.mu.Unlock()
-		writeJSON(w, map[string]any{"index": ix, "busy": busy, "dir": a.m.backupDir(id), "every": int(backupEvery.Hours())})
+		writeJSON(w, map[string]any{"index": ix, "busy": busy, "dir": a.m.backupDir(id), "every": getHubSettings().BackupHours})
 	})
 	mux.HandleFunc("POST /api/servers/{id}/backups", func(w http.ResponseWriter, r *http.Request) {
 		n := a.m.node(r.PathValue("id"))
@@ -142,6 +143,24 @@ func (a *API) routes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, map[string]any{"runs": a.m.FleetExec(q.IDs, q.Cmd, q.Timeout)})
+	})
+	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		dir := filepath.Dir(a.m.pidFile)
+		writeJSON(w, map[string]any{"settings": getHubSettings(), "info": map[string]any{
+			"hubVersion": hubVersion, "agentVersion": agentVersion(), "ui": ui.hash, "dataDir": dir,
+			"servers": filepath.Join(dir, "servers.json"), "os": runtime.GOOS + "/" + runtime.GOARCH}})
+	})
+	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var s HubSettings
+		if err := readJSON(r, &s); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := saveHubSettings(s); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("GET /api/notify", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"settings": a.m.notify.Settings(), "log": a.m.notify.Log()})

@@ -59,7 +59,16 @@ function renderTraffic(){
     kpi('Потери', fN(t.drops), t.kernPkts ? `${(t.drops / Math.max(1, t.kernPkts) * 100).toFixed(2)}% от ${fN(t.kernPkts)}` : 'ядро не теряло пакеты', t.drops ? 'warn' : '') +
     (f ? kpi('По фильтру', `<span class="in">↓${fBit(f.rateIn)}</span>`, `<span class="out">↑ ${fBit(f.rateOut)}</span> · ${f.matched} из ${f.total} потоков`) : '') +
     (f ? kpi('Объём по фильтру', fB(f.sumIn + f.sumOut), `<span class="in">↓ ${fB(f.sumIn)}</span> · <span class="out">↑ ${fB(f.sumOut)}</span>`) : '');
-  chart($('#ch-tr'), h.map(x => x.t), [{n:'вход', c:'--in', v:h.map(x => x.in)}, {n:'выход', c:'--out', v:h.map(x => x.out)}, {n:'loopback', c:'--lo', v:h.map(x => x.lo), fill:false}], fBit);
+  // приближение: протяжка мышью по графику, двойной клик — сброс; отрезок держится, пока он есть в живом окне
+  let th = h, topt = {onZoom: trZoom};
+  if (S.trZoom){
+    th = h.filter(x => x.t >= S.trZoom[0] && x.t <= S.trZoom[1]);
+    if (th.length < 2){ S.trZoom = null; th = h } // отрезок ушёл из живого окна
+    else topt = {...topt, t0: S.trZoom[0], t1: S.trZoom[1]};
+  }
+  $('#tr-zoom').style.display = S.trZoom ? '' : 'none';
+  if (S.trZoom) $('#tr-zoom-r').textContent = `${fT(S.trZoom[0])}–${fT(S.trZoom[1])}`;
+  chart($('#ch-tr'), th.map(x => x.t), [{n:'вход', c:'--in', v:th.map(x => x.in)}, {n:'выход', c:'--out', v:th.map(x => x.out)}, {n:'loopback', c:'--lo', v:th.map(x => x.lo), fill:false}], fBit, topt);
   const pr = Object.entries(t.proto || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
   $('#tr-proto').innerHTML = bars(pr.map(([k, v]) => ({k: fx(k.startsWith('eth/') || k.startsWith('ip/') || k === 'other' ? k : k, esc(k)), v})), fB);
   const sub = S.trSub;
@@ -114,3 +123,6 @@ function renderPkts(){
   }
   $('#tr-ptbl').innerHTML = h + '</tbody></table>';
 }
+
+function trZoom(a, b){ S.trZoom = a == null ? null : [a, b]; renderTraffic() }
+$('#tr-zoom-x').onclick = () => trZoom(null);

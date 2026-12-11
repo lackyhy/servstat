@@ -125,7 +125,7 @@
   </div>
   <div class="grid g-kpi" id="tr-kpi"></div>
   <div class="grid g2" style="margin-top:12px">
-    <div class="card"><h3>Трафик в секунду <span class="r mute">весь, без фильтра</span></h3><div class="legend"><span style="--c:var(--in)">вход</span><span style="--c:var(--out)">выход</span><span style="--c:var(--lo)">loopback</span></div><div class="chart" id="ch-tr"></div></div>
+    <div class="card"><h3>Трафик в секунду <span class="r mute"><span id="tr-zoom" style="display:none"><b id="tr-zoom-r" class="mono" style="color:var(--text)"></b> <button class="btn xs" id="tr-zoom-x" title="сбросить масштаб (или двойной клик)">⟲</button> · </span>весь, без фильтра · протяните — приблизить</span></h3><div class="legend"><span style="--c:var(--in)">вход</span><span style="--c:var(--out)">выход</span><span style="--c:var(--lo)">loopback</span></div><div class="chart" id="ch-tr"></div></div>
     <div class="card"><h3>Протоколы <span class="r mute">с момента запуска</span></h3><div class="bars" id="tr-proto"></div></div>
   </div>
   <div class="alertbox" id="tr-off" style="display:none;margin-top:12px"></div>

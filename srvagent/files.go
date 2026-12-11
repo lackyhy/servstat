@@ -13,7 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -353,4 +355,60 @@ func urlPathEscape(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// DirSizes — размер содержимого подкаталогов (du -sb на глубину 1, в пределах одной ФС).
+// Долго на больших деревьях, поэтому с таймаутом: что успело посчитаться — отдаём (partial).
+type DirSizes struct {
+	Path    string           `json:"path"`
+	Sizes   map[string]int64 `json:"sizes"`
+	Total   int64            `json:"total"`
+	Partial bool             `json:"partial,omitempty"`
+}
+
+var dirSizeCache = struct {
+	sync.Mutex
+	m map[string]dirSizeEntry
+}{m: map[string]dirSizeEntry{}}
+
+type dirSizeEntry struct {
+	d  DirSizes
+	at time.Time
+}
+
+func DirSizesOf(p string) (DirSizes, error) {
+	p, err := cleanPath(p)
+	if err != nil {
+		return DirSizes{}, err
+	}
+	dirSizeCache.Lock()
+	if e, ok := dirSizeCache.m[p]; ok && time.Since(e.at) < 2*time.Minute {
+		dirSizeCache.Unlock()
+		return e.d, nil
+	}
+	dirSizeCache.Unlock()
+	if strings.HasPrefix(p+"/", "/proc/") || strings.HasPrefix(p+"/", "/sys/") || strings.HasPrefix(p+"/", "/dev/") {
+		return DirSizes{Path: p, Sizes: map[string]int64{}}, nil
+	}
+	out, err := run(25*time.Second, "nice", "-n", "15", "du", "-x", "-b", "--max-depth=1", p)
+	d := DirSizes{Path: p, Sizes: map[string]int64{}, Partial: err != nil}
+	for _, l := range splitLines(out) {
+		sz, path, ok := strings.Cut(l, "\t")
+		if !ok {
+			continue
+		}
+		n, _ := strconv.ParseInt(strings.TrimSpace(sz), 10, 64)
+		if path == p {
+			d.Total = n
+		} else {
+			d.Sizes[filepath.Base(path)] = n
+		}
+	}
+	dirSizeCache.Lock()
+	dirSizeCache.m[p] = dirSizeEntry{d, time.Now()}
+	if len(dirSizeCache.m) > 200 {
+		dirSizeCache.m = map[string]dirSizeEntry{}
+	}
+	dirSizeCache.Unlock()
+	return d, nil
 }

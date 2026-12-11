@@ -277,7 +277,9 @@ func (m *Manager) Start() {
 	m.killStaleTunnels()
 	m.notify = newNotifier(m, filepath.Dir(m.pidFile))
 	go m.notify.Loop()
+	loadHubSettings(filepath.Dir(m.pidFile))
 	go m.backupLoop()
+	go m.autoUpdateLoop()
 	for _, s := range m.store.List() {
 		m.spawn(s.ID)
 	}

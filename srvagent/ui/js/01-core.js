@@ -1,4 +1,15 @@
 'use strict';
+// ---------- тема (общая для хаба и панели сервера: один origin, один localStorage) ----------
+function themeGet(k, d){ try { const v = localStorage.getItem('hub.' + k); return v == null ? d : JSON.parse(v) } catch { return d } }
+function applyTheme(){
+  const t = themeGet('theme', 'dark'), light = t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  const acc = themeGet('accent', '');
+  if (acc) document.documentElement.style.setProperty('--acc', acc); else document.documentElement.style.removeProperty('--acc');
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+window.addEventListener('storage', e => { if (e.key === 'hub.theme' || e.key === 'hub.accent'){ applyTheme(); if (typeof render === 'function') try { render() } catch {} } });
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

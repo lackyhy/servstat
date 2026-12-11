@@ -27,6 +27,12 @@ func (j *Job) Log(format string, a ...any) {
 	j.mu.Unlock()
 }
 
+func (j *Job) IsDone() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.Done
+}
+
 func (j *Job) finish(ok bool) {
 	j.mu.Lock()
 	j.Done, j.OK = true, ok

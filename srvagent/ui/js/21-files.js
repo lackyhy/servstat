@@ -7,6 +7,10 @@ async function fsGo(path){
     store.set('fsPath', S.fs.path);
     $('#fs-path').value = S.fs.path;
     renderFiles();
+    // размеры папок считает du в фоне — подставляем, когда готовы
+    const at = S.fs.path;
+    S.fsSizes = null;
+    api('api/fs/sizes?path=' + encodeURIComponent(at)).then(d => { if (S.fs?.path === at){ S.fsSizes = d; renderFiles() } }).catch(() => {});
   } catch (e) { toast(e.message, true); if (!S.fs) S.fs = {path: path, entries: [], total: 0}; $('#fs-path').value = S.fs.path }
 }
 function renderFiles(){
@@ -16,9 +20,14 @@ function renderFiles(){
   if (!$('#fs-hid').checked) es = es.filter(e => !e.name.startsWith('.'));
   if (q) es = es.filter(e => e.name.toLowerCase().includes(q));
   const isDir = e => e.type === 'dir' || e.toDir;
-  $('#fs-tbl').innerHTML = (r.path !== '/' ? `<div class="mute" style="padding:4px 2px 8px;font-size:12px">${r.total} шт.${r.total > r.entries.length ? ` (показаны первые ${r.entries.length})` : ''}</div>` : '') + table('fs-t', [
+  $('#fs-tbl').innerHTML = (r.path !== '/' ? `<div class="mute" style="padding:4px 2px 8px;font-size:12px">${r.total} шт.${r.total > r.entries.length ? ` (показаны первые ${r.entries.length})` : ''} · ${S.fsSizes ? `всего ${fB(S.fsSizes.total)}${S.fsSizes.partial ? ' (не успело досчитать — часть папок без размера)' : ''}` : 'считаю размер папок…'}</div>` : '') + table('fs-t', [
     {k:'n', t:'Имя', f: e => `${esc(e.name)}${isDir(e) ? '/' : ''}${e.type === 'link' ? ` <span class="dim">→ ${esc(e.target)}</span>` : ''}`, cls: 'nm', s: e => (isDir(e) ? '0' : '1') + e.name.toLowerCase()},
-    {k:'s', t:'Размер', n:1, f: e => isDir(e) ? '' : fB(e.size), s: e => isDir(e) ? -1 : e.size},
+    {k:'s', t:'Размер', n:1, f: e => {
+      if (!isDir(e)) return fB(e.size);
+      if (!S.fsSizes) return '<span class="dim">…</span>';
+      const v = S.fsSizes.sizes[e.name];
+      return v == null ? '' : `<span class="mute">${fB(v)}</span>`;
+    }, s: e => isDir(e) ? (S.fsSizes?.sizes[e.name] ?? -1) : e.size},
     {k:'m', t:'Права', f: e => `<span class="mute mono">${esc(e.mode)}</span>`},
     {k:'o', t:'Владелец', f: e => `<span class="mute">${esc(e.owner)}${e.group !== e.owner ? ':' + esc(e.group) : ''}</span>`},
     {k:'t', t:'Изменён', f: e => `<span class="mute" title="${new Date(e.mtime).toLocaleString('ru-RU')}">${fAgo(e.mtime)}</span>`, s: e => e.mtime},

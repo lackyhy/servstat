@@ -25,8 +25,7 @@ import (
 )
 
 const (
-	backupEvery = 24 * time.Hour
-	backupKeep  = 100
+	backupKeep = 100
 )
 
 type BFile struct {
@@ -234,7 +233,7 @@ func (m *Manager) backupLoop() {
 				continue
 			}
 			ix := m.loadBIndex(s.ID)
-			if time.Since(time.UnixMilli(ix.LastCheck)) < backupEvery {
+			if every := backupInterval(); every == 0 || time.Since(time.UnixMilli(ix.LastCheck)) < every {
 				continue
 			}
 			if _, err := n.RunBackup("ежедневный"); err != nil {

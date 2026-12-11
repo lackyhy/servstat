@@ -4,12 +4,22 @@
   --acc:#5aa9ff;--in:#45c08a;--out:#f0a04b;--bad:#ff6363;--warn:#f2c94c;--ok:#45c08a;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --code:#090c0f;color-scheme:dark;
 }
+
+/* светлая тема (Настройки хаба → Внешний вид); акцент задаётся там же */
+:root[data-theme="light"]{
+  --bg:#f4f6f9;--panel:#ffffff;--panel2:#eef2f6;--line:#dfe5ec;--line2:#cdd6e0;
+  --text:#1b2330;--mute:#586676;--dim:#8794a3;
+  --acc:#1f6fd1;--in:#16935b;--out:#c76d0a;--bad:#d23a3a;--warn:#a87c00;--ok:#16935b;
+  --code:#f2f5f9;color-scheme:light;
+}
+:root[data-theme="light"] .btn.pri,:root[data-theme="light"] .seg button.on{color:#fff}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);height:100%}
 button,input,select{font:inherit;color:inherit}
 .mono,td,code,pre{font-family:var(--mono);font-size:12px}
-header.top{position:sticky;top:0;z-index:20;background:rgba(12,15,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap;min-height:48px}
 .brand{font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;color:var(--text)}
 .brand svg{width:18px;height:18px}
@@ -26,7 +36,7 @@ a{color:var(--acc)}
 .btn.sm{padding:2px 8px;font-size:12px}
 .btn.ghost{background:none;border-color:transparent;color:var(--mute)}.btn.ghost:hover{color:var(--text);border-color:var(--line2)}
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;outline:none;min-width:0;color:var(--text)}
-input[type=time]{color-scheme:dark}
+
 input:focus,select:focus{border-color:var(--acc)}
 .seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
 .seg button{background:var(--panel2);border:0;padding:6px 11px;cursor:pointer;color:var(--mute)}
@@ -104,8 +114,20 @@ body.srvmode main{padding:0;max-width:none}
 .sbar{display:flex;gap:10px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
 #frame{flex:1;border:0;width:100%;background:var(--bg)}
 /* страницы «Команды» и «Поиск» */
-#cmd,#search,#fleet{display:none}
-body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash{display:none}
+#cmd,#search,#fleet,#settings{display:none}
+body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash{display:none}
+body.settingsmode #settings{display:block}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+@media (max-width:560px){.st-grid{grid-template-columns:1fr}}
+.st-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.st-row:last-of-type{border-bottom:0}
+.st-row>span:first-child{color:var(--mute)}
+.st-row label{display:flex;gap:6px;align-items:center}
+.st-note{font-size:12px;margin-top:8px}
+.st-path{font-size:11px;word-break:break-all;max-width:62%}
+.st-acc{display:flex;gap:6px}
+.st-acc button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.st-acc button.on{border-color:var(--text)}
 body.fleetmode #fleet{display:block}
 .fl-chart{position:relative;height:340px;cursor:crosshair;user-select:none}
 .fl-chart canvas{width:100%;height:100%;display:block}
@@ -134,7 +156,7 @@ body.searchmode #search{display:block}
 .cm-out{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px}
 @media (max-width:560px){.cm-out{grid-template-columns:1fr}}
 .cm-run .hd{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.cm-run pre{margin:0;padding:8px 10px;background:#090c0f;border:1px solid var(--line);border-radius:6px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 var(--mono)}
+.cm-run pre{margin:0;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:6px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 var(--mono)}
 .cm-run.fail{border-color:rgba(240,90,90,.5)}
 .sr-srv{margin-bottom:12px}
 .sr-srv h3{display:flex;gap:8px;align-items:center}
@@ -168,7 +190,7 @@ body.searchmode #search{display:block}
 .form label{color:var(--mute);font-size:12px}
 .form .hint{grid-column:1/-1;font-size:12px;color:var(--mute);margin-top:-4px}
 .dlg .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
-pre.log{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);border-radius:6px;max-height:55vh;overflow:auto;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+pre.log{margin:0;padding:10px;background:var(--code);border:1px solid var(--line);border-radius:6px;max-height:55vh;overflow:auto;white-space:pre-wrap;word-break:break-word;line-height:1.55}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 14px;z-index:60;display:none;max-width:90vw}
 #toast.bad{border-color:var(--bad);color:var(--bad)}
 .kbd{font:11px var(--mono);color:var(--dim)}
@@ -202,7 +224,7 @@ body.showpriv #privBtn .off{display:none}
 .bk-f div{padding:3px 6px;cursor:pointer;border-radius:4px;display:flex;gap:8px}
 .bk-f div:hover{background:var(--panel2)}
 .bk-f .a{color:var(--ok)}.bk-f .c{color:var(--warn)}.bk-f .r{color:var(--bad);text-decoration:line-through}
-pre.diff{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);border-radius:6px;max-height:62vh;overflow:auto;font:12px/1.5 var(--mono);white-space:pre}
+pre.diff{margin:0;padding:10px;background:var(--code);border:1px solid var(--line);border-radius:6px;max-height:62vh;overflow:auto;font:12px/1.5 var(--mono);white-space:pre}
 pre.diff .add{color:var(--ok);background:rgba(69,192,138,.08);display:block}
 pre.diff .del{color:var(--bad);background:rgba(240,90,90,.08);display:block}
 pre.diff .hunk{color:var(--acc);display:block}
