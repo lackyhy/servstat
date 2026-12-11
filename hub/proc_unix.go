@@ -28,12 +28,13 @@ func terminatePid(pid int) { syscall.Kill(pid, syscall.SIGTERM) }
 
 // sshCtlDir — каталог для мультиплексированных SSH-соединений: все шаги установки идут
 // через одно соединение (серверы с ufw limit / MaxStartups иначе режут частые подключения).
-var sshCtlDir = func() string {
-	d := fmt.Sprintf("/tmp/servstat-%d", os.Getuid())
-	os.MkdirAll(d, 0o700)
-	return d
-}()
+// Создаётся перед каждым использованием: macOS и systemd-tmpfiles чистят /tmp, а хаб работает неделями —
+// без каталога ssh падает с «unix_listener: cannot bind to path … No such file or directory».
+var sshCtlDir = fmt.Sprintf("/tmp/servstat-%d", os.Getuid())
 
 func sshMuxArgs() []string {
+	if err := os.MkdirAll(sshCtlDir, 0o700); err != nil {
+		return nil // без мультиплексирования, но ssh хотя бы подключится
+	}
 	return []string{"-o", "ControlMaster=auto", "-o", "ControlPath=" + sshCtlDir + "/cm-%C", "-o", "ControlPersist=60"}
 }
