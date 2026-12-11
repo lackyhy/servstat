@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -137,5 +138,51 @@ func TestMetricStore(t *testing.T) {
 	ms2 := newMetricStore(filepath.Dir(ms.dir))
 	if len(ms2.get("a").Min) != len(s.Min) {
 		t.Error("после сохранения и загрузки точки не совпали")
+	}
+}
+
+func TestNotifyRules(t *testing.T) {
+	n := newNotifier(&Manager{}, t.TempDir())
+	var sent []string
+	n.sendFn = func(_, _, text string) error { sent = append(sent, text); return nil }
+	set := NotifySettings{Enabled: true, Token: "x", ChatID: "1", RepeatHours: 1, Resolved: true}
+	t0 := time.Date(2026, 12, 12, 14, 0, 0, 0, time.Local)
+	c := []cond{{key: "a:cpu", rule: "cpu", text: "a: CPU 95%", sustain: 5 * time.Minute}}
+	n.apply(c, set, t0)
+	n.apply(c, set, t0.Add(4*time.Minute))
+	if len(sent) != 0 {
+		t.Fatalf("сработало раньше порога: %v", sent)
+	}
+	n.apply(c, set, t0.Add(5*time.Minute))
+	if len(sent) != 1 || !strings.Contains(sent[0], "CPU 95%") {
+		t.Fatalf("не сработало после порога: %v", sent)
+	}
+	n.apply(c, set, t0.Add(30*time.Minute))
+	if len(sent) != 1 {
+		t.Fatal("повтор раньше часа")
+	}
+	n.apply(c, set, t0.Add(66*time.Minute))
+	if len(sent) != 2 || !strings.Contains(sent[1], "всё ещё") {
+		t.Fatalf("нет напоминания: %v", sent)
+	}
+	n.apply(nil, set, t0.Add(70*time.Minute))
+	if len(sent) != 3 || !strings.Contains(sent[2], "Снова в норме") {
+		t.Fatalf("нет «в норме»: %v", sent)
+	}
+	// короткий всплеск ниже порога — без сообщений ни о проблеме, ни о норме
+	n.apply(c, set, t0.Add(80*time.Minute))
+	n.apply(nil, set, t0.Add(81*time.Minute))
+	if len(sent) != 3 {
+		t.Fatalf("лишние сообщения: %v", sent[3:])
+	}
+	// тихие часы: обычное молчит, важное приходит
+	set.QuietFrom, set.QuietTo = "23:00", "08:00"
+	night := time.Date(2026, 12, 12, 2, 0, 0, 0, time.Local)
+	n.apply([]cond{{key: "a:cpu2", rule: "cpu", text: "cpu"}, {key: "a:off", rule: "offline", text: "offline"}}, set, night)
+	if len(sent) != 4 || !strings.Contains(sent[3], "offline") || strings.Contains(sent[3], "cpu") {
+		t.Fatalf("тихие часы: %v", sent[3:])
+	}
+	if !inQuiet("23:00", "08:00", night) || inQuiet("23:00", "08:00", t0) || !inQuiet("13:00", "15:00", t0) {
+		t.Error("inQuiet")
 	}
 }

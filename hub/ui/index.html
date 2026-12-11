@@ -18,8 +18,11 @@
     <a class="btn" href="#/cmd" title="выполнить команду сразу на нескольких серверах">Команды</a>
     <button class="btn warn" id="updAll" style="display:none"></button>
     <button class="btn" id="privBtn" title="показать / скрыть адреса серверов"><svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
-    <button class="btn" id="exportBtn" title="все серверы кодами servstat:… — перенести на другой компьютер">Экспорт</button>
-    <button class="btn" id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">Импорт</button>
+    <button class="btn icon" id="notifyBtn" title="уведомления в Telegram"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 11V7a4 4 0 1 1 8 0v4l1.3 1.5H2.7z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/></svg><i class="ndot"></i></button>
+    <div class="hmenu"><button class="btn icon" id="hmenuBtn" title="ещё">⋯</button><div class="menu" id="hmenu">
+      <button id="exportBtn" title="все серверы кодами servstat:… — перенести на другой компьютер">⇪ Экспорт серверов</button>
+      <button id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">⇩ Импорт серверов</button>
+    </div></div>
     <button class="btn pri" id="addBtn">+ Сервер</button>
   </div>
 </header>
@@ -164,6 +167,27 @@
     <button class="btn sm pri" id="bk-run">Сделать бэкап сейчас</button><a class="btn sm" id="bk-dl" download>Скачать версию (.tar.gz)</a></div>
   <div class="bk"><div class="bk-v" id="bk-v"></div><div><div class="bk-f" id="bk-f"></div></div></div>
   <div class="foot"><span class="mute mono" id="bk-dir" style="margin-right:auto;font-size:11px;align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0"></span><button class="btn" data-close>Закрыть</button></div>
+</div></div>
+
+<div class="modal" id="m-notify"><div class="dlg" style="width:min(760px,100%)">
+  <h2>Уведомления в Telegram</h2>
+  <label class="nt-on"><input type="checkbox" id="nt-en"> присылать уведомления</label>
+  <div class="form" style="margin-top:12px">
+    <label for="nt-token">Токен бота</label><input type="password" id="nt-token" placeholder="123456:ABC… — создайте бота у @BotFather" autocomplete="off" spellcheck="false">
+    <label for="nt-chat">Chat ID</label><div style="display:flex;gap:8px"><input type="text" id="nt-chat" placeholder="ваш id или id группы" style="flex:1" autocomplete="off"><button class="btn" id="nt-find">Найти чат</button><button class="btn" id="nt-test">Проверить</button></div>
+    <div class="hint">Напишите своему боту любое сообщение (или добавьте его в группу), затем «Найти чат». Токен хранится только на этом компьютере.</div>
+    <div class="hint" id="nt-chats" style="display:none"></div>
+  </div>
+  <h3 class="nt-h">Когда писать</h3>
+  <div class="nt-rules" id="nt-rules"></div>
+  <h3 class="nt-h">Режим</h3>
+  <div class="nt-rules">
+    <label><span>тихие часы с <input type="time" id="nt-qf"> до <input type="time" id="nt-qt"></span><span class="mute">в это время приходит только важное: нет связи, диск, вход по SSH</span></label>
+    <label><span>напоминать, если проблема не ушла, каждые <input type="number" id="nt-rep" min="0" step="0.5" style="width:60px"> ч</span><span class="mute">0 — не напоминать</span></label>
+    <label><span><input type="checkbox" id="nt-res"> сообщать «снова в норме»</span></label>
+  </div>
+  <details style="margin-top:12px"><summary class="mute" style="cursor:pointer;font-size:13px">последние отправленные</summary><div id="nt-log" class="nt-log"></div></details>
+  <div class="foot"><span class="mute" style="margin-right:auto;font-size:12px;align-self:center">уведомления шлёт хаб — пока он запущен на этом компьютере</span><button class="btn" data-close>Закрыть</button><button class="btn pri" id="nt-save">Сохранить</button></div>
 </div></div>
 
 <div class="modal" id="m-log"><div class="dlg" style="width:min(1000px,100%)">

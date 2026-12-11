@@ -261,6 +261,7 @@ type Manager struct {
 	jobs    *Jobs
 	client  *http.Client
 	metrics *metricStore
+	notify  *Notifier
 }
 
 func NewManager(st *Store, pidFile string) *Manager {
@@ -274,6 +275,8 @@ func NewManager(st *Store, pidFile string) *Manager {
 
 func (m *Manager) Start() {
 	m.killStaleTunnels()
+	m.notify = newNotifier(m, filepath.Dir(m.pidFile))
+	go m.notify.Loop()
 	go m.backupLoop()
 	for _, s := range m.store.List() {
 		m.spawn(s.ID)

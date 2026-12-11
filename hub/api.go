@@ -143,6 +143,40 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"runs": a.m.FleetExec(q.IDs, q.Cmd, q.Timeout)})
 	})
+	mux.HandleFunc("GET /api/notify", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"settings": a.m.notify.Settings(), "log": a.m.notify.Log()})
+	})
+	mux.HandleFunc("PUT /api/notify", func(w http.ResponseWriter, r *http.Request) {
+		var s NotifySettings
+		if err := readJSON(r, &s); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := a.m.notify.Save(s); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/notify/test", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Token, ChatID string }
+		readJSON(r, &q)
+		if err := a.m.notify.Test(q.Token, q.ChatID); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/notify/chats", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Token string }
+		readJSON(r, &q)
+		c, err := a.m.notify.FindChats(q.Token)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"chats": c})
+	})
 	mux.HandleFunc("GET /api/metrics", a.metricsSeries)
 	mux.HandleFunc("GET /api/traffic/monthly", a.trafficMonthly)
 	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {

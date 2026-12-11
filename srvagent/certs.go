@@ -181,7 +181,7 @@ func scanCerts() CertReport {
 			c.Status = "old"
 		case c.Days < 0:
 			c.Status = "expired"
-		case c.Days < 14:
+		case c.Days < soonDays(c.Names):
 			c.Status = "soon"
 		default:
 			c.Status = "ok"
@@ -193,6 +193,17 @@ func scanCerts() CertReport {
 			d := c.Days
 			rep.MinDays, rep.MinName = &d, strings.Join(c.Names, ", ")
 		}
+	}
+	// в сводке — самый срочный из тревожных (если есть), чтобы тревога называла нужный сертификат
+	var wmin *CertInfo
+	for i := range out {
+		if c := &out[i]; (c.Status == "expired" || c.Status == "soon") && (wmin == nil || c.Days < wmin.Days) {
+			wmin = c
+		}
+	}
+	if wmin != nil {
+		d := wmin.Days
+		rep.MinDays, rep.MinName = &d, strings.Join(wmin.Names, ", ")
 	}
 	sort.Slice(out, func(i, j int) bool {
 		oi, oj := out[i].Status == "old", out[j].Status == "old"
@@ -290,4 +301,18 @@ func mergeUniq(a, b []string) []string {
 		a = appendUniq(a, v)
 	}
 	return a
+}
+
+// soonDays — за сколько дней предупреждать. Сертификаты Let's Encrypt на IP живут 6 дней и
+// продлеваются каждые 3–4 дня: для них «скоро» — меньше 2 дней, иначе тревога висела бы всегда.
+func soonDays(names []string) int {
+	if len(names) == 0 {
+		return 14
+	}
+	for _, n := range names {
+		if net.ParseIP(n) == nil {
+			return 14
+		}
+	}
+	return 2
 }

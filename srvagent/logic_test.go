@@ -149,3 +149,9 @@ func TestHistoryAccum(t *testing.T) {
 		}
 	}
 }
+
+func TestSoonDays(t *testing.T) {
+	if soonDays([]string{"1.2.3.4"}) != 2 || soonDays([]string{"a.com", "1.2.3.4"}) != 14 || soonDays(nil) != 14 {
+		t.Error("soonDays")
+	}
+}
