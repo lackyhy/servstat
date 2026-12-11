@@ -5,12 +5,20 @@ function route(){
   if (m){
     const prev = S.route;
     S.route = {id: m[1], tab: m[2] || ''};
-    document.body.classList.add('srvmode');
+    document.body.classList.add('srvmode'); document.body.classList.remove('cmdmode', 'searchmode');
     if (prev.id !== m[1] || (m[2] && prev.tab !== m[2])) $('#frame').src = `/s/${m[1]}/` + (m[2] ? '#' + m[2] : '');
     renderSrv();
+  } else if (h === 'cmd' || h.startsWith('search')){
+    S.route = {page: h === 'cmd' ? 'cmd' : 'search'};
+    document.body.classList.remove('srvmode');
+    document.body.classList.toggle('cmdmode', h === 'cmd');
+    document.body.classList.toggle('searchmode', h !== 'cmd');
+    $('#frame').src = 'about:blank';
+    if (h === 'cmd') renderCmd();
+    else { const q = decodeURIComponent(h.replace(/^search\/?/, '')); if (q && q !== S.searchQ) runSearch(q) }
   } else {
     S.route = {};
-    document.body.classList.remove('srvmode');
+    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode');
     $('#frame').src = 'about:blank';
     if (h === 'add'){ history.replaceState(null, '', '#/'); openEdit() }
     if (h === 'import'){ history.replaceState(null, '', '#/'); openImport() }
@@ -28,5 +36,5 @@ window.addEventListener('hashchange', route);
 
 function render(){
   renderHeader();
-  if (S.route.id) renderSrv(); else renderDash();
+  if (S.route.id) renderSrv(); else if (S.route.page === 'cmd') renderCmd(); else if (!S.route.page) renderDash();
 }

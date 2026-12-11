@@ -82,6 +82,25 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"job": j.ID})
 	})
+	mux.HandleFunc("POST /api/exec", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Cmd     string `json:"cmd"`
+			Timeout int    `json:"timeout"` // секунды
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&q); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		j, err := ExecJob(q.Cmd, time.Duration(q.Timeout)*time.Second)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"job": j.ID})
+	})
+	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"hits": a.Search(r.URL.Query().Get("q"), r.URL.Query().Get("logs") == "1")})
+	})
 	mux.HandleFunc("GET /api/jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
 		j, ok := GetJob(r.PathValue("id"))
 		if !ok {

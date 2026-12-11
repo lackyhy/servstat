@@ -13,6 +13,8 @@
     <a class="brand" href="#/"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="3.2" rx="1" fill="#45c08a"/><rect x="2" y="6.4" width="12" height="3.2" rx="1" fill="#5aa9ff"/><rect x="2" y="10.8" width="12" height="3.2" rx="1" fill="#f0a04b"/></svg>servstat</a>
     <div class="hstats" id="hstats"></div>
     <span class="sp"></span>
+    <input type="search" id="gq" placeholder="найти на всех серверах: порт, IP, процесс…" title="Enter — искать по всем серверам" style="width:clamp(140px,22vw,260px)">
+    <a class="btn" href="#/cmd" title="выполнить команду сразу на нескольких серверах">Команды</a>
     <button class="btn warn" id="updAll" style="display:none"></button>
     <button class="btn" id="privBtn" title="показать / скрыть адреса серверов"><svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
     <button class="btn" id="exportBtn" title="все серверы кодами servstat:… — перенести на другой компьютер">Экспорт</button>
@@ -34,6 +36,33 @@
     </div>
     <div id="list"></div>
     <div class="card" id="alertsCard" style="display:none;margin-top:12px"><h3 id="alertsHead" class="fold" title="свернуть / развернуть"><span class="chev">▾</span>Требует внимания <span class="cnt" id="alertsCnt"></span></h3><div class="alerts" id="alerts"></div></div>
+  </section>
+
+  <section id="cmd">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 style="margin:0;font-size:17px">Команда на нескольких серверах</h2><span class="sp"></span>
+      <span class="mute" style="font-size:12px">идёт через туннель к агенту, от root · журнал: commands.log в каталоге данных</span></div>
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:13px">Серверы</b>
+        <button class="btn xs" id="cm-all">все на связи</button><button class="btn xs" id="cm-none">снять</button><span id="cm-tags"></span><span class="sp"></span><span class="mute" id="cm-n" style="font-size:12px"></span></div>
+      <div class="cm-srv" id="cm-srv"></div>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="cm-presets" id="cm-presets"></div>
+      <textarea id="cm-text" rows="3" spellcheck="false" placeholder="команда — например: uptime; df -h /" ></textarea>
+      <div class="tools" style="margin:8px 0 0"><select id="cm-to" title="сколько ждать"><option value="30">ждать 30 с</option><option value="120" selected>2 мин</option><option value="600">10 мин</option><option value="1800">30 мин</option></select>
+        <select id="cm-hist" title="недавние команды"><option value="">недавние команды…</option></select>
+        <span class="sp"></span><span class="mute" style="font-size:12px">Cmd/Ctrl+Enter</span><button class="btn pri" id="cm-run">Выполнить</button></div>
+    </div>
+    <div class="tools" id="cm-bar" style="display:none"><span id="cm-sum" class="mute"></span><span class="sp"></span><label class="mono" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="cm-errs"> только с ошибками</label></div>
+    <div class="cm-out" id="cm-out"></div>
+  </section>
+
+  <section id="search">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a>
+      <input type="search" id="sr-q" placeholder="порт, IP, процесс, сервис, контейнер, домен, клиент xray…" style="flex:1;min-width:240px">
+      <label class="mono" style="display:flex;gap:6px;align-items:center;font-size:12px" title="journalctl --grep за 24 часа на каждом сервере"><input type="checkbox" id="sr-logs"> и в журналах за сутки</label>
+      <button class="btn pri" id="sr-go">Искать</button></div>
+    <div id="sr-out"></div>
   </section>
 
   <section id="srv">

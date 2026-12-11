@@ -131,6 +131,26 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sshhosts", a.sshHosts)
 	mux.HandleFunc("GET /api/servers/{id}/share", a.share)
 	mux.HandleFunc("GET /api/export", a.exportAll)
+	mux.HandleFunc("POST /api/fleet/exec", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			IDs     []string `json:"ids"`
+			Cmd     string   `json:"cmd"`
+			Timeout int      `json:"timeout"`
+		}
+		if err := readJSON(r, &q); err != nil || strings.TrimSpace(q.Cmd) == "" || len(q.IDs) == 0 {
+			writeErr(w, 400, "нужны серверы и команда")
+			return
+		}
+		writeJSON(w, map[string]any{"runs": a.m.FleetExec(q.IDs, q.Cmd, q.Timeout)})
+	})
+	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
+		q := strings.TrimSpace(r.URL.Query().Get("q"))
+		if q == "" {
+			writeErr(w, 400, "пустой запрос")
+			return
+		}
+		writeJSON(w, map[string]any{"results": a.m.FleetSearch(q, r.URL.Query().Get("logs") == "1")})
+	})
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": true})
 		go func() {
@@ -521,3 +541,5 @@ func (a *API) share(w http.ResponseWriter, r *http.Request) {
 		"name": s.Name,
 	})
 }
+
+func urlQuery(s string) string { return url.QueryEscape(s) }

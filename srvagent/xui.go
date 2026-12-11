@@ -298,10 +298,15 @@ var (
 // runJobCmd — команда с выводом в задание построчно.
 func runJobCmd(j *Job, timeout time.Duration, name string, args ...string) error {
 	j.Logf("$ %s %s", name, strings.Join(args, " "))
+	return runJobCmdEnv(j, timeout, nil, name, args...)
+}
+
+// runJobCmdEnv — то же без строки «$ команда» и с дополнительными переменными окружения.
+func runJobCmdEnv(j *Job, timeout time.Duration, env []string, name string, args ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(os.Environ(), "HOME=/root")
+	cmd.Env = append(append(os.Environ(), "HOME=/root"), env...)
 	cmd.Dir = "/root"
 	pr, pw, _ := os.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
