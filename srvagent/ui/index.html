@@ -172,6 +172,7 @@ body.showpriv #privBtn .off{display:none}
 .hbars i{flex:1;background:var(--bad);opacity:.75;min-height:1px;border-radius:2px 2px 0 0}
 .hbars.f2 i{background:var(--warn)}
 .hbars,.ubars{cursor:crosshair}
+.svc-sys{color:var(--ok)}.svc-usr{color:var(--acc)}
 .hbars i.hov,.ubars i.hov{opacity:1;filter:brightness(1.35);box-shadow:0 0 0 1px var(--text)}
 #bartip{position:fixed;z-index:70;pointer-events:none;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12px var(--mono);white-space:nowrap;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .alertbox{border:1px solid rgba(255,99,99,.45);background:rgba(255,99,99,.07);color:var(--text);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px}
@@ -331,6 +332,8 @@ pre.hex{margin:0;padding:10px;background:#090c0f;border:1px solid var(--line);bo
   <div class="tools">
     <input type="search" id="sv-q" placeholder="поиск сервиса…" style="width:280px">
     <div class="seg" id="sv-seg"><button data-v="active" class="on">Активные</button><button data-v="failed">Упавшие</button><button data-v="enabled">Автозапуск</button><button data-v="all">Все</button></div>
+    <select id="sv-orig" title="штатные сервисы системы или поставленные вами"><option value="">штатные и мои</option><option value="user">только мои</option><option value="system">только штатные</option></select>
+    <span class="mute" style="font-size:12px"><span class="svc-sys">●</span> штатный &nbsp;<span class="svc-usr">●</span> поставлен вами</span>
     <span class="sp"></span><span class="mute" id="sv-n"></span>
   </div>
   <div class="card"><div class="tw tall" id="sv-tbl"></div></div>
@@ -923,11 +926,13 @@ function renderPkts(){
 function renderServices(){
   const mode = segVal('#sv-seg'), q = $('#sv-q').value.trim().toLowerCase();
   let rows = S.services.filter(s => mode === 'all' || (mode === 'active' && s.active === 'active') || (mode === 'failed' && s.active === 'failed') || (mode === 'enabled' && s.enabled === 'enabled'));
-  if (q) rows = rows.filter(s => (s.unit + ' ' + s.desc).toLowerCase().includes(q));
-  const failed = S.services.filter(s => s.active === 'failed').length;
-  $('#sv-n').innerHTML = `${rows.length} из ${S.services.length}${failed ? ` · <span class="bad">${failed} упали</span>` : ''}`;
+  if (q) rows = rows.filter(s => (s.unit + ' ' + s.desc + ' ' + (s.pkg || '')).toLowerCase().includes(q));
+  const orig = $('#sv-orig').value;
+  if (orig) rows = rows.filter(s => (s.origin || 'system') === orig);
+  const failed = S.services.filter(s => s.active === 'failed').length, mine = rows.filter(s => s.origin === 'user').length;
+  $('#sv-n').innerHTML = `${rows.length} из ${S.services.length}${mine && orig !== 'user' ? ` · <span class="svc-usr">${mine} ваших</span>` : ''}${failed ? ` · <span class="bad">${failed} упали</span>` : ''}`;
   $('#sv-tbl').innerHTML = table('svc', [
-    {k:'u', t:'Сервис', f: s => `<b>${esc(s.unit.replace(/\.service$/, ''))}</b>`, s: s => s.unit},
+    {k:'u', t:'Сервис', f: s => `<b class="${s.origin === 'user' ? 'svc-usr' : s.origin === 'system' ? 'svc-sys' : ''}" title="${s.origin === 'user' ? 'поставлен вами' : 'штатный сервис системы'}${s.pkg ? ' · пакет ' + esc(s.pkg) : ''}${s.path ? ' · ' + esc(s.path) : ''}">${esc(s.unit.replace(/\.service$/, ''))}</b>`, s: s => s.unit},
     {k:'a', t:'Состояние', f: s => `<span class="tag ${s.active === 'active' ? 'ok' : s.active === 'failed' ? 'bad' : ''}">${s.active}</span> <span class="mute">${esc(s.sub)}</span>`, s: s => s.active},
     {k:'e', t:'Автозапуск', f: s => `<span class="${s.enabled === 'enabled' ? 'ok' : 'mute'}">${esc(s.enabled || '')}</span>`, s: s => s.enabled},
     {k:'pid', t:'PID', n:1, f: s => s.pid ? `<span class="f" data-pid="${s.pid}">${s.pid}</span>` : '', s: s => s.pid},
@@ -1807,7 +1812,7 @@ for (const sel of ['#po-seg', '#tr-seg', '#sv-seg', '#lg-seg', '#ct-seg']){
 }
 setSeg('#tr-seg', S.trSub);
 setSeg('#ov-rng', S.ovRange);
-['#pr-q', '#pr-k', '#pr-net', '#pr-tree', '#ct-q', '#ct-grp', '#po-proto', '#po-state', '#po-q', '#po-pub', '#sv-q'].forEach(s => $(s).addEventListener('input', () => render()));
+['#pr-q', '#pr-k', '#pr-net', '#pr-tree', '#ct-q', '#ct-grp', '#po-proto', '#po-state', '#po-q', '#po-pub', '#sv-q', '#sv-orig'].forEach(s => $(s).addEventListener('input', () => render()));
 function togglePause(){ S.paused = !S.paused; $('#pauseBtn').textContent = S.paused ? '▶ продолжить' : '⏸ пауза'; $('#pauseBtn').classList.toggle('on', S.paused); if (!S.paused) refreshNow() }
 $('#pauseBtn').onclick = togglePause;
 $('#privBtn').onclick = () => { const on = !document.body.classList.contains('showpriv'); document.body.classList.toggle('showpriv', on); try { localStorage.setItem('hub.showPriv', JSON.stringify(on)) } catch {} };

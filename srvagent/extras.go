@@ -45,6 +45,9 @@ type Service struct {
 	Mem      uint64 `json:"mem"`
 	Restarts int    `json:"restarts"`
 	Since    string `json:"since"`
+	Origin   string `json:"origin,omitempty"` // system — штатный, user — поставлен пользователем
+	Pkg      string `json:"pkg,omitempty"`
+	Path     string `json:"path,omitempty"`
 }
 
 var unitRe = regexp.MustCompile(`^[A-Za-z0-9@._:\-\\]+$`)
@@ -109,8 +112,16 @@ func listServices() ([]Service, error) {
 			}
 		}
 	}
+	units := make([]string, 0, len(list))
+	for _, s := range list {
+		units = append(units, s.Unit)
+	}
+	orig := serviceOrigins(units)
 	res := make([]Service, len(list))
 	for i, s := range list {
+		if o, ok := orig[s.Unit]; ok {
+			s.Origin, s.Pkg, s.Path = o.Origin, o.Pkg, o.Path
+		}
 		res[i] = *s
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].Unit < res[j].Unit })
