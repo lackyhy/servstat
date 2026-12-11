@@ -128,6 +128,11 @@ body.settingsmode #settings{display:block}
 .st-acc{display:flex;gap:6px}
 .st-acc button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .st-acc button.on{border-color:var(--text)}
+.st-acc{align-items:center;flex-wrap:wrap}
+.st-custom{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;position:relative;overflow:hidden;background:conic-gradient(#ff5f5f,#ffd25f,#6be37a,#5fd3ff,#6f7bff,#d96bff,#ff5f5f)}
+.st-custom.on{border-color:var(--text)}
+.st-custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.st-hex{width:84px;font-family:var(--mono);font-size:12px;padding:4px 7px!important}
 body.fleetmode #fleet{display:block}
 .fl-chart{position:relative;height:340px;cursor:crosshair;user-select:none}
 .fl-chart canvas{width:100%;height:100%;display:block}

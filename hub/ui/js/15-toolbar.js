@@ -7,6 +7,4 @@ $$('#view button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view)
 $('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; store.set('view', S.view); $$('#view button').forEach(x => x.classList.toggle('on', x === b)); renderDash() };
 $('#tagchips').onclick = e => { const b = e.target.closest('[data-tag]'); if (!b) return; S.tag = b.dataset.tag; store.set('tag', S.tag); renderDash() };
 window.addEventListener('resize', () => { if (!S.route.id) renderDash() });
-
-route();
-load();
+// старт — в 99-start.js: после того как подключены все модули (страницы «Графики», «Команды», «Настройки»)

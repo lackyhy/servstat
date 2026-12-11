@@ -6,7 +6,21 @@ async function settingsLoad(){
   const th = store.get('theme', 'dark');
   $$('#st-theme button').forEach(b => b.classList.toggle('on', b.dataset.v === th));
   const acc = store.get('accent', '');
-  $('#st-acc').innerHTML = ACCENTS.map(([c, n]) => `<button data-acc="${c}" title="${n}" class="${c === acc ? 'on' : ''}" style="background:${c || 'linear-gradient(135deg,#5aa9ff 50%,#1f6fd1 50%)'}"></button>`).join('');
+  const custom = acc && !ACCENTS.some(([c]) => c === acc);
+  $('#st-acc').innerHTML = ACCENTS.map(([c, n]) => `<button data-acc="${c}" title="${n}" class="${c === acc ? 'on' : ''}" style="background:${c || 'linear-gradient(135deg,#5aa9ff 50%,#1f6fd1 50%)'}"></button>`).join('')
+    // свой цвет: системная палитра (RGB) и поле для HEX
+    + `<label class="st-custom ${custom ? 'on' : ''}" title="свой цвет" style="${custom ? `background:${acc}` : ''}"><input type="color" id="st-acc-pick" value="${custom ? acc : '#5aa9ff'}"></label>`
+    + `<input type="text" id="st-acc-hex" class="st-hex" maxlength="7" spellcheck="false" placeholder="#rrggbb" value="${custom ? acc : ''}">`;
+  const setCustom = (v, save) => {
+    if (!/^#[0-9a-f]{6}$/i.test(v)) return;
+    document.documentElement.style.setProperty('--acc', v);
+    const l = $('.st-custom'); l.style.background = v; l.classList.add('on');
+    $$('#st-acc [data-acc]').forEach(b => b.classList.remove('on'));
+    if (save){ store.set('accent', v.toLowerCase()); render() }
+  };
+  $('#st-acc-pick').addEventListener('input', e => { $('#st-acc-hex').value = e.target.value; setCustom(e.target.value, false) }); // вживую, пока тянешь
+  $('#st-acc-pick').addEventListener('change', e => setCustom(e.target.value, true));
+  $('#st-acc-hex').addEventListener('input', e => { let v = e.target.value.trim(); if (v && v[0] !== '#') v = '#' + v; if (/^#[0-9a-f]{6}$/i.test(v)){ $('#st-acc-pick').value = v; setCustom(v, true) } });
   $('#st-priv').checked = document.body.classList.contains('showpriv');
   try {
     const [r, n] = await Promise.all([api('/api/settings'), api('/api/notify')]);
