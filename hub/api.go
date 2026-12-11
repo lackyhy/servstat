@@ -150,7 +150,7 @@ func (a *API) fleet(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []Status{}
 	}
-	writeJSON(w, map[string]any{"servers": list, "agentVersion": agentVersion(), "hubVersion": hubVersion, "jobs": a.m.jobs.Active()})
+	writeJSON(w, map[string]any{"servers": list, "agentVersion": agentVersion(), "hubVersion": hubVersion, "ui": ui.hash, "jobs": a.m.jobs.Active()})
 }
 
 type serverReq struct {
@@ -457,6 +457,21 @@ type shareConfig struct {
 	TrafficLimitGB  float64 `json:"trafficLimitGb,omitempty"`
 	TrafficResetDay int     `json:"trafficResetDay,omitempty"`
 	TrafficMode     string  `json:"trafficMode,omitempty"`
+}
+
+// decodeShareCode — обратное к shareCode (код servstat:… или ссылка …#/import/…).
+func decodeShareCode(code string) (shareConfig, error) {
+	var c shareConfig
+	code = strings.TrimSpace(code)
+	if i := strings.Index(code, "#/import/"); i >= 0 {
+		code = code[i+len("#/import/"):]
+	}
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(code, "servstat:"))
+	if err != nil {
+		return c, err
+	}
+	err = json.Unmarshal(b, &c)
+	return c, err
 }
 
 func shareCode(s Server) string {

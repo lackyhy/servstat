@@ -186,26 +186,7 @@ func serviceOrigins(units []string) map[string]svcOrigin {
 		if o.Pkg == "" {
 			o.Pkg = own[strings.TrimPrefix(p, "/usr")]
 		}
-		switch {
-		case p == "" || strings.HasPrefix(p, "/run/systemd/generator"):
-			// сгенерирован systemd (fstab, rc-local и т.п.) или файла нет
-			o.Origin = map[bool]string{true: "system", false: "user"}[p != "" || baseUnit(name)]
-		case strings.HasPrefix(name, "snap."):
-			// сервисы snap-пакетов: lxd и core — из образа Ubuntu Server, остальное ставили вы
-			o.Origin = map[bool]string{true: "system", false: "user"}[strings.HasPrefix(name, "snap.lxd.") || strings.HasPrefix(name, "snap.core")]
-		case strings.HasPrefix(real, "/etc/") || strings.HasPrefix(real, "/usr/local/") || strings.HasPrefix(real, "/opt/") ||
-			strings.HasPrefix(real, "/home/") || strings.HasPrefix(real, "/root/") || strings.HasPrefix(real, "/srv/"):
-			o.Origin = "user" // написан руками или установщиком (x-ui, srvagent, скрипты)
-		case o.Pkg != "":
-			if basePkgs[o.Pkg] || strings.HasPrefix(o.Pkg, "linux-") || strings.HasPrefix(o.Pkg, "systemd") || baseUnit(name) && !userPkg(o.Pkg) {
-				o.Origin = "system"
-			} else {
-				o.Origin = "user"
-			}
-		default:
-			// в /lib, но ни одному пакету не принадлежит — положили вручную, если это не известный штатный юнит
-			o.Origin = map[bool]string{true: "system", false: "user"}[baseUnit(name)]
-		}
+		o.Origin = classifyUnit(name, p, real, o.Pkg)
 		res[u] = o
 	}
 	svcOriginCache.m, svcOriginCache.at = res, time.Now()
@@ -220,4 +201,29 @@ func userPkg(p string) bool {
 		}
 	}
 	return false
+}
+
+// classifyUnit — штатный (system) или поставлен пользователем (user): по пути юнита, настоящему файлу и пакету.
+func classifyUnit(name, path, real, pkg string) string {
+	yes := func(b bool) string {
+		if b {
+			return "system"
+		}
+		return "user"
+	}
+	switch {
+	case path == "" || strings.HasPrefix(path, "/run/systemd/generator"):
+		// сгенерирован systemd (fstab, rc-local и т.п.) или файла нет
+		return yes(path != "" || baseUnit(name))
+	case strings.HasPrefix(name, "snap."):
+		// сервисы snap-пакетов: lxd и core — из образа Ubuntu Server, остальное ставили вы
+		return yes(strings.HasPrefix(name, "snap.lxd.") || strings.HasPrefix(name, "snap.core"))
+	case strings.HasPrefix(real, "/etc/") || strings.HasPrefix(real, "/usr/local/") || strings.HasPrefix(real, "/opt/") ||
+		strings.HasPrefix(real, "/home/") || strings.HasPrefix(real, "/root/") || strings.HasPrefix(real, "/srv/"):
+		return "user" // написан руками или установщиком (x-ui, srvagent, скрипты)
+	case pkg != "":
+		return yes(basePkgs[pkg] || strings.HasPrefix(pkg, "linux-") || strings.HasPrefix(pkg, "systemd") || baseUnit(name) && !userPkg(pkg))
+	}
+	// в /lib, но ни одному пакету не принадлежит — положили вручную, если это не известный штатный юнит
+	return yes(baseUnit(name))
 }

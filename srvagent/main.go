@@ -15,9 +15,6 @@ import (
 	"time"
 )
 
-//go:embed ui/index.html
-var indexHTML []byte
-
 const version = "0.5.15"
 
 func main() {
@@ -85,11 +82,7 @@ func main() {
 		}
 	}()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(indexHTML)
-	})
+	serveUI(mux)
 	a.routes(mux)
 
 	log.Printf("srvagent %s: http://%s", version, *listen)

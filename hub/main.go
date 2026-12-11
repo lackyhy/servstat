@@ -16,9 +16,6 @@ import (
 	"time"
 )
 
-//go:embed ui/index.html
-var indexHTML []byte
-
 //go:embed agents
 var agentsFS embed.FS
 
@@ -81,11 +78,7 @@ func main() {
 	}()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(indexHTML)
-	})
+	serveUI(mux)
 	(&API{m: mgr}).routes(mux)
 
 	log.Printf("servstat hub %s (агент %s): http://%s, данные: %s", hubVersion, agentVersion(), *listen, dir)

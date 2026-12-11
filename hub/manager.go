@@ -75,6 +75,8 @@ type agentOverview struct {
 		Panel         string
 	}
 	Domains []SrvDomain
+	API     int
+	Caps    []string
 }
 
 type SrvDomain struct {
@@ -121,6 +123,8 @@ type Summary struct {
 	XrayOn    *int        `json:"xrayOnline,omitempty"`
 	XrayUsers int         `json:"xrayUsers,omitempty"`
 	Domains   []SrvDomain `json:"domains,omitempty"`
+	API       int         `json:"api,omitempty"`
+	Caps      []string    `json:"caps,omitempty"`
 }
 
 // SrvIP — адрес сервера с его интерфейсов (без lo, docker, мостов и link-local).
@@ -202,6 +206,7 @@ func summarize(o *agentOverview) *Summary {
 	s.IPs = serverIPs(o)
 	s.Usage = o.Usage
 	s.Domains = o.Domains
+	s.API, s.Caps = o.API, o.Caps
 	s.CertWarn, s.CertDays, s.CertName = o.Certs.Warn, o.Certs.MinDays, o.Certs.MinName
 	if o.Xray.Found {
 		on := o.Xray.Online
@@ -820,3 +825,16 @@ func sshRun(ctx context.Context, s Server, remote string, stdin []byte) (string,
 }
 
 func init() { log.SetFlags(log.LstdFlags) }
+
+// Has — умеет ли агент сервера эту функцию (старые агенты без caps не умеют ничего нового).
+func (s *Summary) Has(c string) bool {
+	if s == nil {
+		return false
+	}
+	for _, x := range s.Caps {
+		if x == c {
+			return true
+		}
+	}
+	return false
+}

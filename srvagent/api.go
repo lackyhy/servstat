@@ -335,6 +335,7 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		"topCpu": top, "topMem": topMem, "capture": a.cap.Status(false),
 		"usage": hist.Days(62), "certs": map[string]any{"warn": certs.Warn, "minDays": certs.MinDays, "minName": certs.MinName, "n": len(certs.Certs)},
 		"xray": xs, "ipinfo": ipi, "domains": doms, "features": features(xr.Found),
+		"api": agentAPI, "caps": agentCaps,
 	})
 }
 
@@ -616,3 +617,10 @@ func features(xray bool) map[string]bool {
 	_, dk := os.Stat("/var/run/docker.sock")
 	return map[string]bool{"xui": xui == nil, "tmux": tm == nil, "docker": dk == nil, "xray": xray}
 }
+
+// Совместимость с хабом: хаб смотрит на caps и не предлагает то, чего агент не умеет
+// (старый агент — «обновите агента»), а не ломается на 404.
+const agentAPI = 2
+
+var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
+	"svcorigin", "features", "jobs", "exec", "search"}

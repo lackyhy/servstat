@@ -19,6 +19,15 @@ jobs:
         working-directory: hub
         run: |
           for os in linux windows darwin; do GOOS=$os go vet ./...; done
+      - name: tests
+        run: |
+          (cd srvagent && go test ./...)
+          (cd hub && go test ./...)
+      - name: UI scripts parse
+        run: |
+          for d in srvagent/ui hub/ui; do
+            cat $d/js/*.js > /tmp/app.js && node --check /tmp/app.js && echo "$d: ok"
+          done
       - name: servstat-tray (linux, windows)
         working-directory: tray/desktop
         run: |
