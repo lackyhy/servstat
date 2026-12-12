@@ -55,6 +55,8 @@ function flDraw(el, series, t0, t1, fmt, stack){
   cv.width = w * dpr; cv.height = h * dpr;
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+  // обычный шаг данных у каждого сервера: разрыв — больше 4 шагов (по нему же подсказка и точки)
+  for (const s of series){ const st = s.points.slice(1).map((p, i) => p[0] - s.points[i][0]).sort((a, b) => a - b); s._gap = (st[st.length >> 1] || 6e4) * 4 }
   // для стопки значения серверов приводим к общей сетке времени
   let grid = null;
   if (stack && series.length){
@@ -101,7 +103,7 @@ function flDraw(el, series, t0, t1, fmt, stack){
     const c = el._fl; if (!c || !c.series.length) return;
     const r = el.getBoundingClientRect(), x = e.clientX - r.left, t = tAt(e), xh = el.querySelector('.xh'), tip = el.querySelector('.tip');
     if (drag){ const sel = el.querySelector('.sel'); drag.x1 = x; drag.t1 = t; sel.style.display = 'block'; sel.style.left = Math.min(drag.x0, x) + 'px'; sel.style.width = Math.abs(x - drag.x0) + 'px' }
-    const vals = c.series.map((s, k) => { let best = null, bd = Infinity; for (const p of s.points){ const d = Math.abs(p[0] - t); if (d < bd){ bd = d; best = p } } return {s, k, p: best, v: best && bd < (c.t1 - c.t0) / 40 ? best[1] : null} }).filter(x => x.v != null).sort((a, b) => b.v - a.v);
+    const vals = c.series.map((s, k) => { let best = null, bd = Infinity; for (const p of s.points){ const d = Math.abs(p[0] - t); if (d < bd){ bd = d; best = p } } return {s, k, p: best, v: best && bd <= Math.max((c.t1 - c.t0) / 200, (s._gap || 0) / 2) ? best[1] : null} }).filter(x => x.v != null).sort((a, b) => b.v - a.v);
     const dots = el.querySelector('.chdots') || el.insertBefore(Object.assign(document.createElement('div'), {className: 'chdots'}), el.querySelector('.tip'));
     if (!vals.length){ xh.style.display = tip.style.display = 'none'; dots.innerHTML = ''; return }
     // точки на линиях ровно под курсором — значение между соседними точками данных, едут вместе с мышью
