@@ -245,6 +245,7 @@ type Node struct {
 	wasOK      bool      // для записи в лог перехода «пропал / снова на связи»
 	sshAuthed  bool      // ssh туннеля прошёл вход (строка «Authenticated to …»)
 	via        string    // туннель идёт через другой сервер (ProxyJump), имя сервера
+	svcKnown   bool      // список упавших сервисов уже получен
 	pings      []PingPt
 	pingIP     string
 	backupBusy bool
@@ -263,6 +264,7 @@ type Manager struct {
 	client  *http.Client
 	metrics *metricStore
 	notify  *Notifier
+	events  *eventStore
 }
 
 func NewManager(st *Store, pidFile string) *Manager {
@@ -270,7 +272,7 @@ func NewManager(st *Store, pidFile string) *Manager {
 	if os.MkdirAll(logDir, 0o700) != nil {
 		logDir = ""
 	}
-	return &Manager{store: st, pidFile: pidFile, logDir: logDir, nodes: map[string]*Node{}, jobs: NewJobs(), metrics: newMetricStore(filepath.Dir(pidFile)),
+	return &Manager{store: st, pidFile: pidFile, logDir: logDir, nodes: map[string]*Node{}, jobs: NewJobs(), metrics: newMetricStore(filepath.Dir(pidFile)), events: newEventStore(filepath.Dir(pidFile)),
 		client: &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second}}}
 }
 
@@ -281,6 +283,7 @@ func (m *Manager) Start() {
 	loadHubSettings(filepath.Dir(m.pidFile))
 	go m.backupLoop()
 	go m.autoUpdateLoop()
+	go m.eventsLoop()
 	for _, s := range m.store.List() {
 		m.spawn(s.ID)
 	}
@@ -716,7 +719,7 @@ func (n *Node) fetchServices(s Server) {
 		}
 	}
 	n.mu.Lock()
-	n.failedSvcs = failed
+	n.failedSvcs, n.svcKnown = failed, true
 	n.mu.Unlock()
 }
 

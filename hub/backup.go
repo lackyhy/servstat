@@ -214,6 +214,11 @@ func (n *Node) RunBackup(reason string) (*BVersion, error) {
 	}
 	m.saveBIndex(s.ID, ix)
 	n.clog.add(lvlOK, "backup", fmt.Sprintf("бэкап конфигов сохранён: %d файлов, изменено %d, новых %d, удалено %d", len(mf), len(v.Changed), len(v.Added), len(v.Removed)))
+	if len(ix.Versions) == 1 {
+		m.event(s.ID, "backup", "info", fmt.Sprintf("первый бэкап конфигов: %d файлов", len(mf)))
+	} else {
+		m.event(s.ID, "change", "warn", "изменились конфиги: "+strings.TrimSuffix(listFiles(v.Changed, "изменён", "изменено")+listFiles(v.Added, "новый", "новых")+listFiles(v.Removed, "удалён", "удалено"), "; "))
+	}
 	return &v, nil
 }
 
@@ -281,4 +286,23 @@ func validVer(v string) bool {
 		}
 	}
 	return true
+}
+
+// listFiles — «изменено 3: /etc/a, /etc/b, /etc/c; »
+func listFiles(l []string, one, many string) string {
+	if len(l) == 0 {
+		return ""
+	}
+	show := l
+	if len(show) > 5 {
+		show = show[:5]
+	}
+	t := strings.Join(show, ", ")
+	if len(l) > 5 {
+		t += fmt.Sprintf(" и ещё %d", len(l)-5)
+	}
+	if len(l) == 1 {
+		return one + ": " + t + "; "
+	}
+	return fmt.Sprintf("%s %d: %s; ", many, len(l), t)
 }

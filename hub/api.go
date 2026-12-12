@@ -197,6 +197,30 @@ func (a *API) routes(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{"chats": c})
 	})
 	mux.HandleFunc("GET /api/metrics", a.metricsSeries)
+	// хронология: ?id=<сервер> — один сервер, без id — общая лента
+	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
+		limit := 300
+		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v <= 1000 {
+			limit = v
+		}
+		if id := r.URL.Query().Get("id"); id != "" {
+			if a.m.node(id) == nil {
+				writeErr(w, 404, "сервер не найден")
+				return
+			}
+			l := a.m.events.list(id, limit)
+			for i, j := 0, len(l)-1; i < j; i, j = i+1, j-1 {
+				l[i], l[j] = l[j], l[i]
+			}
+			writeJSON(w, map[string]any{"events": l})
+			return
+		}
+		var ids []string
+		for _, s := range a.m.store.List() {
+			ids = append(ids, s.ID)
+		}
+		writeJSON(w, map[string]any{"events": a.m.events.all(ids, limit)})
+	})
 	mux.HandleFunc("GET /api/traffic/monthly", a.trafficMonthly)
 	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
 		q := strings.TrimSpace(r.URL.Query().Get("q"))

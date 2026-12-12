@@ -275,3 +275,18 @@ body.showpriv .eye .off{display:none}
 .askmsg{white-space:pre-wrap;font-size:14px;line-height:1.5;word-break:break-word}
 .askin{width:100%;margin-top:12px;font-family:var(--mono)}
 .askfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+/* хронология событий */
+.evbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.evbar input{width:200px}
+.evlist{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 0 4px}
+.evday{position:sticky;top:0;background:var(--panel);padding:8px 14px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);border-bottom:1px solid var(--line)}
+.evrow{display:flex;gap:10px;align-items:baseline;padding:6px 14px;font-size:13px;border-left:3px solid transparent}
+.evrow:hover{background:var(--panel2)}
+.evrow.err{border-left-color:var(--bad)}.evrow.warn{border-left-color:var(--warn)}.evrow.ok{border-left-color:var(--ok)}
+.evt{font-family:var(--mono);color:var(--dim);font-size:12px;flex:none;width:42px}
+.evi{flex:none;width:20px;text-align:center;color:var(--dim);font-family:var(--mono);font-size:12px}
+.evrow.err .evi{color:var(--bad)}.evrow.warn .evi{color:var(--warn)}.evrow.ok .evi{color:var(--ok)}
+.evs{flex:none;font-weight:600;color:var(--text);text-decoration:none;min-width:70px}
+.evs:hover{color:var(--acc)}
+.evx{word-break:break-word}

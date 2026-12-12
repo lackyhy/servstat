@@ -23,6 +23,7 @@
     <div class="hmenu"><button class="btn icon" id="hmenuBtn" title="ещё">⋯</button><div class="menu" id="hmenu">
       <button id="exportBtn" title="все серверы кодами servstat:… — перенести на другой компьютер">⇪ Экспорт серверов</button>
       <button id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">⇩ Импорт серверов</button>
+      <button id="eventsBtn" title="что происходило на всех серверах: связь, перезагрузки, сервисы, обновления, команды, изменения конфигов">◷ Хронология событий</button>
     </div></div>
     <button class="btn pri" id="addBtn">+ Сервер</button>
   </div>
@@ -191,6 +192,13 @@
   <div class="foot"><span class="mute" id="job-st" style="margin-right:auto"></span><button class="btn" data-close>Закрыть</button></div>
 </div></div>
 
+<div class="modal" id="m-ev"><div class="dlg" style="width:min(980px,100%)">
+  <h2 id="ev-title">События</h2>
+  <div class="evbar"><div class="seg" id="ev-kind"></div><span class="sp"></span><input type="search" id="ev-q" placeholder="фильтр по тексту"></div>
+  <div id="ev-list" class="evlist"></div>
+  <div class="mute" style="font-size:12px;margin-top:10px">Хаб записывает сам: пропала и вернулась связь (дольше 2 минут), перезагрузки, обновления агента, упавшие и поднявшиеся сервисы, заполненный диск, обход через другой сервер, выполненные команды, изменения конфигов (по бэкапам), отправленные уведомления и SSH-входы с новых адресов.</div>
+  <div class="foot"><button class="btn" data-close>Закрыть</button></div>
+</div></div>
 <div class="modal" id="m-ping"><div class="dlg" style="width:min(900px,100%)">
   <h2 id="pg-title">Пинг</h2>
   <div class="mute" id="pg-sub" style="font-size:12px;margin-bottom:10px"></div>

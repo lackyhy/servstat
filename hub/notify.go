@@ -80,6 +80,7 @@ type Notifier struct {
 	log       []sentMsg
 	client    *http.Client
 	sendFn    func(token, chat, text string) error // в тестах подменяется
+	hold      map[string]bool                      // серверы, состояние которых сейчас неизвестно (туннель поднимается) — их тревоги не снимаем
 }
 
 func newNotifier(m *Manager, dataDir string) *Notifier {
@@ -96,10 +97,16 @@ func newNotifier(m *Manager, dataDir string) *Notifier {
 		}
 	}
 	var st struct {
-		Known map[string]map[string]bool `json:"known"`
+		Known  map[string]map[string]bool `json:"known"`
+		Alerts map[string]*alertState     `json:"alerts"`
 	}
-	if b, err := os.ReadFile(n.statePath); err == nil && json.Unmarshal(b, &st) == nil && st.Known != nil {
-		n.known = st.Known
+	if b, err := os.ReadFile(n.statePath); err == nil && json.Unmarshal(b, &st) == nil {
+		if st.Known != nil {
+			n.known = st.Known
+		}
+		if st.Alerts != nil { // сработавшие тревоги помним между перезапусками хаба — иначе каждый перезапуск шлёт их заново
+			n.alerts = st.Alerts
+		}
 	}
 	return n
 }
@@ -285,6 +292,7 @@ func (n *Notifier) check() {
 	R := set.Rules
 	now := time.Now()
 	av := agentVersion()
+	hold := map[string]bool{}
 	ourIPs := map[string]string{} // IP своих серверов — входы с них не «новые»
 	var conds []cond
 	for _, s := range n.m.store.List() {
@@ -302,6 +310,9 @@ func (n *Notifier) check() {
 			continue
 		}
 		st := nd.Status(s, av)
+		if st.State != "online" && st.State != "error" && st.State != "noagent" {
+			hold[s.ID] = true // подключается — о его тревогах пока ничего не знаем
+		}
 		name := "<b>" + html.EscapeString(s.Name) + "</b>"
 		add := func(rule, key, text string, sustain time.Duration) {
 			conds = append(conds, cond{key: s.ID + ":" + key, rule: rule, text: name + ": " + text, sustain: sustain})
@@ -351,6 +362,9 @@ func (n *Notifier) check() {
 			go n.pollSecurity(s, name, ourIPs, R)
 		}
 	}
+	n.mu.Lock()
+	n.hold = hold
+	n.mu.Unlock()
 	n.apply(conds, set, now)
 }
 
@@ -387,19 +401,25 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 		case !a.Firing && now.Sub(a.Since) >= c.sustain && !quiet:
 			a.Firing, a.LastSent = true, now
 			fire = append(fire, c.text)
+			if id, _, ok := strings.Cut(c.key, ":"); ok {
+				n.m.event(id, "notify", "info", "в Telegram: "+plainMsg(c.text))
+			}
 		case a.Firing && repeat > 0 && now.Sub(a.LastSent) >= repeat && !quiet:
 			a.LastSent = now
 			fire = append(fire, c.text+" <i>(всё ещё)</i>")
 		}
 	}
 	for k, a := range n.alerts {
-		if active[k] {
+		if id, _, _ := strings.Cut(k, ":"); active[k] || n.hold[id] {
 			continue
 		}
 		if a.Firing && set.Resolved {
 			resolved = append(resolved, a.Text)
 		}
 		delete(n.alerts, k)
+	}
+	if len(fire)+len(resolved) > 0 {
+		n.saveState()
 	}
 	n.mu.Unlock()
 	sort.Strings(fire)
@@ -445,6 +465,7 @@ func (n *Notifier) pollSecurity(s Server, name string, ourIPs map[string]string,
 				if _, ok := ourIPs[l.IP]; ok {
 					continue // вход с другого своего сервера (например, через свой VPN) — не новость
 				}
+				n.m.event(s.ID, "ssh", "warn", fmt.Sprintf("вход по SSH с нового адреса %s — %s (%s)", l.IP, l.User, l.Method))
 				news = append(news, fmt.Sprintf("%s: вход по SSH с нового адреса <code>%s</code> — %s (%s), %s", name, html.EscapeString(l.IP),
 					html.EscapeString(l.User), html.EscapeString(l.Method), time.Unix(l.TS, 0).Format("15:04")))
 			}
@@ -480,6 +501,7 @@ func (n *Notifier) pollSecurity(s Server, name string, ourIPs map[string]string,
 				}
 				n.mu.Unlock()
 				if due {
+					n.m.event(s.ID, "f2b", "warn", fmt.Sprintf("fail2ban забанил %d адресов за час", cnt))
 					n.deliver(fmt.Sprintf("%s: fail2ban забанил %d адресов за час — похоже на атаку", name, cnt))
 				}
 			}
@@ -489,6 +511,26 @@ func (n *Notifier) pollSecurity(s Server, name string, ourIPs map[string]string,
 
 // saveState — под n.mu.
 func (n *Notifier) saveState() {
-	b, _ := json.Marshal(map[string]any{"known": n.known})
+	b, _ := json.Marshal(map[string]any{"known": n.known, "alerts": n.alerts})
 	os.WriteFile(n.statePath, b, 0o600)
+}
+
+// plainMsg — текст уведомления без имени сервера и HTML-разметки (для хронологии).
+func plainMsg(t string) string {
+	if i := strings.Index(t, "</b>: "); i >= 0 {
+		t = t[i+6:]
+	}
+	var b strings.Builder
+	in := false
+	for _, r := range t {
+		switch {
+		case r == '<':
+			in = true
+		case r == '>':
+			in = false
+		case !in:
+			b.WriteRune(r)
+		}
+	}
+	return html.UnescapeString(b.String())
 }

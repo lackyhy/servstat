@@ -217,6 +217,14 @@ func (m *Manager) RunInstall(s Server) *Job {
 		defer n.setBusy("")
 		ok := m.install(j, s)
 		j.finish(ok)
+		switch {
+		case ok && j.tunnel:
+			m.event(s.ID, "agent", "ok", "агент "+agentVersion()+" установлен через туннель")
+		case ok:
+			m.event(s.ID, "agent", "ok", "агент "+agentVersion()+" установлен по SSH")
+		default:
+			m.event(s.ID, "agent", "err", "установка агента не удалась — подробности в логе подключения")
+		}
 		if !j.tunnel {
 			n.Reconnect()
 		}

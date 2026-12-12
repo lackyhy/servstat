@@ -93,6 +93,17 @@ func (m *Manager) FleetExec(ids []string, cmd string, timeout int) []fleetRun {
 	}
 	wg.Wait()
 	// журнал отправленных команд
+	short := strings.ReplaceAll(cmd, "\n", " ⏎ ")
+	if len([]rune(short)) > 200 {
+		short = string([]rune(short)[:200]) + "…"
+	}
+	for _, r := range runs {
+		if r.Err != "" {
+			m.event(r.ID, "cmd", "err", "команда не запущена ("+r.Err+"): "+short)
+		} else {
+			m.event(r.ID, "cmd", "info", "выполнена команда: "+short)
+		}
+	}
 	var names []string
 	for _, r := range runs {
 		st := "ok"
