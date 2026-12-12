@@ -86,12 +86,13 @@ function flDraw(el, series, t0, t1, fmt, stack){
   } else {
     for (const s of series){
       const c = flColor(s.id), steps = s.points.slice(1).map((p, i) => p[0] - s.points[i][0]).sort((a, b) => a - b), gap = (steps[steps.length >> 1] || 6e4) * 4;
+      s._gap = gap;
       g.beginPath(); s.points.forEach(([t, v], i) => { const x = X(t), y = Y(v); if (i && t - s.points[i - 1][0] > gap) g.moveTo(x, y); else i ? g.lineTo(x, y) : g.moveTo(x, y) });
       g.strokeStyle = c; g.lineWidth = 1.5; g.stroke();
     }
   }
   g.restore();
-  el._fl = {series, t0, t1, X, P, w, fmt, grid};
+  el._fl = {series, t0, t1, X, Y, P, w, fmt, grid};
 }
 (() => {
   const el = $('#fl-chart'); let drag = null;
@@ -100,14 +101,21 @@ function flDraw(el, series, t0, t1, fmt, stack){
     const c = el._fl; if (!c || !c.series.length) return;
     const r = el.getBoundingClientRect(), x = e.clientX - r.left, t = tAt(e), xh = el.querySelector('.xh'), tip = el.querySelector('.tip');
     if (drag){ const sel = el.querySelector('.sel'); drag.x1 = x; drag.t1 = t; sel.style.display = 'block'; sel.style.left = Math.min(drag.x0, x) + 'px'; sel.style.width = Math.abs(x - drag.x0) + 'px' }
-    const vals = c.series.map(s => { let best = null, bd = Infinity; for (const p of s.points){ const d = Math.abs(p[0] - t); if (d < bd){ bd = d; best = p } } return {s, v: best && bd < (c.t1 - c.t0) / 40 ? best[1] : null} }).filter(x => x.v != null).sort((a, b) => b.v - a.v);
-    if (!vals.length){ xh.style.display = tip.style.display = 'none'; return }
+    const vals = c.series.map((s, k) => { let best = null, bd = Infinity; for (const p of s.points){ const d = Math.abs(p[0] - t); if (d < bd){ bd = d; best = p } } return {s, k, p: best, v: best && bd < (c.t1 - c.t0) / 40 ? best[1] : null} }).filter(x => x.v != null).sort((a, b) => b.v - a.v);
+    const dots = el.querySelector('.chdots') || el.insertBefore(Object.assign(document.createElement('div'), {className: 'chdots'}), el.querySelector('.tip'));
+    if (!vals.length){ xh.style.display = tip.style.display = 'none'; dots.innerHTML = ''; return }
+    // точки на линиях ровно под курсором — значение между соседними точками данных, едут вместе с мышью
+    // (в «сумме» — по верхнему краю своей полосы)
+    dots.innerHTML = x < c.P.l || x > c.w - c.P.r ? '' : c.series.map((s, k) => {
+      const v = c.grid ? flLerpGrid(c.grid[k], (t - c.t0) / c.grid.step - .5) : flLerp(s.points, t, s._gap || Infinity);
+      return v == null ? '' : `<i style="left:${x}px;top:${c.Y(v)}px;background:${flColor(s.id)}"></i>`;
+    }).join('');
     xh.style.display = tip.style.display = 'block'; xh.style.left = x + 'px';
     const sum = vals.reduce((a, x) => a + x.v, 0), net = ['net', 'rx', 'tx'].includes(S.fl.metric);
     tip.innerHTML = `<div class="mute">${fDT(t)}</div>` + vals.slice(0, 14).map(x => `<div><span style="color:${flColor(x.s.id)}">●</span> ${esc(x.s.name)}: ${c.fmt(x.v)}</div>`).join('') + (net && vals.length > 1 ? `<div style="border-top:1px solid var(--line2);margin-top:3px;padding-top:3px">всего: ${c.fmt(sum)}</div>` : '');
     const tw = tip.offsetWidth; tip.style.left = (x + 14 + tw > r.width ? x - tw - 14 : x + 14) + 'px'; tip.style.top = '10px';
   });
-  el.addEventListener('mouseleave', () => { if (!drag){ el.querySelector('.xh').style.display = el.querySelector('.tip').style.display = 'none' } });
+  el.addEventListener('mouseleave', () => { if (!drag){ el.querySelector('.xh').style.display = el.querySelector('.tip').style.display = 'none'; const d = el.querySelector('.chdots'); if (d) d.innerHTML = '' } });
   el.addEventListener('mousedown', e => {
     if (e.button !== 0 || !el._fl) return; e.preventDefault();
     const r = el.getBoundingClientRect(); drag = {x0: e.clientX - r.left, t0: tAt(e), x1: e.clientX - r.left, t1: tAt(e)};
@@ -126,3 +134,19 @@ $('#fl-zoom-x').onclick = () => { S.fl.zoom = null; fleetLoad() };
 document.addEventListener('click', e => { const h = e.target.closest('[data-flhide]'); if (!h) return; const id = h.dataset.flhide; S.fl.hide.has(id) ? S.fl.hide.delete(id) : S.fl.hide.add(id); store.set('flHide', [...S.fl.hide]); fleetRender() });
 setInterval(() => { if (S.route.page === 'fleet' && !S.fl.zoom && !document.hidden) fleetLoad() }, 60000);
 window.addEventListener('resize', () => { if (S.route.page === 'fleet') fleetRender() });
+
+// значение линии во времени t: между двумя соседними точками по прямой; через разрыв — нет
+function flLerp(pts, t, gap){
+  if (!pts.length || t < pts[0][0] || t > pts[pts.length - 1][0]) return null;
+  let lo = 0, hi = pts.length - 1;
+  while (hi - lo > 1){ const m = (lo + hi) >> 1; if (pts[m][0] <= t) lo = m; else hi = m }
+  const [ta, va] = pts[lo], [tb, vb] = pts[hi];
+  if (tb === ta) return va;
+  if (tb - ta > gap) return null;
+  return va + (vb - va) * (t - ta) / (tb - ta);
+}
+function flLerpGrid(a, f){
+  if (!a || f < 0 || f > a.length - 1) return null;
+  const i = Math.floor(f), j = Math.min(a.length - 1, i + 1), fr = f - i;
+  return (a[i] || 0) + ((a[j] || 0) - (a[i] || 0)) * fr;
+}

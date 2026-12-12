@@ -15,7 +15,9 @@ async function msLoad(){
 }
 function msCell(src, t){
   if (src === t.id) return null;
-  const pm = msData.cells?.[src] || {};
+  const pm = msData.cells?.[src];
+  if (!t.ports?.length) return {txt: '?', cls: 'unk', tip: `${t.name}: хаб к нему ещё не подключился — адреса и порты пока неизвестны`};
+  if (!pm) return {txt: '?', cls: 'unk', tip: 'с этого сервера проверки ещё не было — агент не на связи'};
   let ok = 0, tot = 0, ms = 0, loss = 0;
   const byIP = {}; // адрес → [открыто, всего]
   for (const p of t.ports){
@@ -24,7 +26,7 @@ function msCell(src, t){
     const h = byIP[p.host] ??= [0, 0]; h[1]++;
     tot++; if (c.ms > 0){ ok++; h[0]++; ms += c.ms; loss = Math.max(loss, c.loss || 0) }
   }
-  if (!tot) return {txt: '—', cls: 'mute'};
+  if (!tot) return {txt: '?', cls: 'unk', tip: 'этот адрес отсюда ещё не проверяли'};
   const ips = Object.keys(byIP), deadIPs = ips.filter(h => !byIP[h][0]);
   const ipName = h => (h.includes(':') ? 'IPv6 ' : '') + 'адрес ' + (ips.indexOf(h) + 1);
   if (!ok) return {txt: '✗', cls: 'bad', tip: ips.length > 1 ? `не открывается ни один порт ни на одном из ${ips.length} адресов сервера` : 'не открывается ни один порт'};

@@ -90,13 +90,23 @@ var meshProcs = []string{"sshd", "xray", "x-ui", "sing-box", "hysteria", "tuic",
 func (m *Manager) meshTargets() []meshTarget {
 	av := agentVersion()
 	var out []meshTarget
+	mesh.mu.Lock()
+	prev := map[string]meshTarget{}
+	for _, t := range mesh.Targets {
+		prev[t.ID] = t
+	}
+	mesh.mu.Unlock()
 	for _, s := range m.store.List() {
 		n := m.node(s.ID)
 		if n == nil || s.Disabled {
 			continue
 		}
 		st := n.Status(s, av)
-		if st.Sum == nil {
+		if st.Sum == nil { // хаб до него ещё не достучался — проверяем по прошлым адресам и портам
+			if t, ok := prev[s.ID]; ok {
+				t.Name = s.Name
+				out = append(out, t)
+			}
 			continue
 		}
 		ips := meshIPs(s, st.Sum.IPs)
@@ -527,10 +537,22 @@ func (m *Manager) meshJSON() map[string]any {
 	mesh.mu.Lock()
 	defer mesh.mu.Unlock()
 	src := []map[string]string{{"id": "hub", "name": "этот компьютер (хаб)"}}
+	byID := map[string]meshTarget{}
+	for _, t := range mesh.Targets {
+		byID[t.ID] = t
+	}
+	var targets []meshTarget
 	for _, s := range m.store.List() {
-		if _, ok := mesh.pairs[s.ID]; ok {
-			src = append(src, map[string]string{"id": s.ID, "name": s.Name})
+		if s.Disabled {
+			continue
 		}
+		// все серверы — и строкой, и столбцом, в общем порядке; кого ещё не проверяли — «?»
+		src = append(src, map[string]string{"id": s.ID, "name": s.Name})
+		t, ok := byID[s.ID]
+		if !ok {
+			t = meshTarget{ID: s.ID, Name: s.Name, Ports: []meshPort{}}
+		}
+		targets = append(targets, t)
 	}
 	cells := map[string]map[string]*meshPair{}
 	for s, pm := range mesh.pairs {
@@ -554,7 +576,7 @@ func (m *Manager) meshJSON() map[string]any {
 			}
 		}
 	}
-	b, _ := json.Marshal(map[string]any{"t": mesh.T, "running": mesh.running, "sources": src, "targets": mesh.Targets, "cells": cells, "restricted": restricted, "tls": mesh.tls, "hubTun": mesh.hubTun})
+	b, _ := json.Marshal(map[string]any{"t": mesh.T, "running": mesh.running, "sources": src, "targets": targets, "cells": cells, "restricted": restricted, "tls": mesh.tls, "hubTun": mesh.hubTun})
 	var out map[string]any
 	json.Unmarshal(b, &out)
 	return out

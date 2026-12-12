@@ -21,7 +21,7 @@ const markColor = m => css(m.kind === 'reboot' || m.kind === 'agent' ? '--acc' :
 function fSpanT(span){ return span <= 3600e3 ? fT : span <= 864e5 ? (ms => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }) : fTD }
 function chart(el, t, series, fmt, opts = {}){
   let cv = el.querySelector('canvas');
-  if (!cv){ el.innerHTML = '<canvas></canvas><div class="sel"></div><div class="xh"></div><div class="tip"></div>'; cv = el.querySelector('canvas'); bindHover(el) }
+  if (!cv){ el.innerHTML = '<canvas></canvas><div class="sel"></div><div class="xh"></div><div class="chdots"></div><div class="tip"></div>'; cv = el.querySelector('canvas'); bindHover(el) }
   if (opts.group){ (chartGroups[opts.group] = chartGroups[opts.group] || new Set()).add(el); el._group = opts.group }
   el._onZoom = opts.onZoom || null; el.classList.toggle('zoomable', !!opts.onZoom);
   const dpr = window.devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
@@ -68,15 +68,24 @@ function chart(el, t, series, fmt, opts = {}){
     g.beginPath(); g.moveTo(x, P.t); g.lineTo(x, h - P.b); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     g.fillStyle = c; g.beginPath(); g.moveTo(x - 4, P.t - 6); g.lineTo(x + 4, P.t - 6); g.lineTo(x, P.t - 1); g.closePath(); g.fill();
   }
-  el._c = {t, series, fmt, X, P, w, tf, t0, t1, span, marks};
+  el._c = {t, series, fmt, X, Y, P, w, tf, t0, t1, span, marks, gap};
 }
 // ближайшая точка по времени
 function nearestIdx(t, tm){ let lo = 0, hi = t.length - 1; while (lo < hi){ const m = (lo + hi) >> 1; if (t[m] < tm) lo = m + 1; else hi = m } return lo > 0 && Math.abs(t[lo - 1] - tm) < Math.abs(t[lo] - tm) ? lo - 1 : lo }
 function showAt(el, tm){
   const c = el._c, xh = el.querySelector('.xh'), tip = el.querySelector('.tip');
-  if (!c || !c.t.length || tm < c.t0 - c.span * .02 || tm > c.t1 + c.span * .02){ xh.style.display = tip.style.display = 'none'; return }
-  const i = nearestIdx(c.t, tm), x = c.X(c.t[i]), r = el.getBoundingClientRect();
+  const dots = el.querySelector('.chdots');
+  if (!c || !c.t.length || tm < c.t0 - c.span * .02 || tm > c.t1 + c.span * .02){ xh.style.display = tip.style.display = 'none'; if (dots) dots.innerHTML = ''; return }
+  const i = nearestIdx(c.t, tm), r = el.getBoundingClientRect();
+  // полоска и точки — ровно под курсором и плавно; значения в подсказке — ближайшего замера
+  const x = Math.max(c.P.l, Math.min(c.w - c.P.r, c.X(tm)));
   xh.style.display = tip.style.display = 'block'; xh.style.left = x + 'px';
+  if (dots){
+    let a = i; if (c.t[a] > tm && a > 0) a--;
+    const b = Math.min(c.t.length - 1, a + 1), ta = c.t[a], tb = c.t[b];
+    const fr = tb > ta ? Math.max(0, Math.min(1, (tm - ta) / (tb - ta))) : 0, broken = tb - ta > c.gap || tm < c.t[0] || tm > c.t[c.t.length - 1];
+    dots.innerHTML = broken ? '' : c.series.filter(s => s.v[a] != null && s.v[b] != null).map(s => `<i style="left:${x}px;top:${c.Y(s.v[a] + (s.v[b] - s.v[a]) * fr)}px;background:${css(s.c)}"></i>`).join('');
+  }
   const mx = c.X(tm), near = (c.marks || []).filter(m => Math.abs(c.X(m.t) - mx) < 7).slice(-4);
   tip.innerHTML = `<div class="mute">${fTD(c.t[i]).slice(0, 6)}${fT(c.t[i])}</div>` + c.series.map(s => `<div><span style="color:${css(s.c)}">●</span> ${s.n}: ${c.fmt(s.v[i] || 0)}</div>`).join('')
     + near.map(m => `<div class="tipmark"><span style="color:${markColor(m)}">▼</span> ${fT(m.t).slice(0, 5)} ${esc(m.text.length > 70 ? m.text.slice(0, 70) + '…' : m.text)}</div>`).join('');
@@ -96,7 +105,7 @@ function bindHover(el){
     }
     others().forEach(o => showAt(o, tm));
   });
-  el.addEventListener('mouseleave', () => { if (!drag) others().forEach(o => { o.querySelector('.xh').style.display = o.querySelector('.tip').style.display = 'none' }) });
+  el.addEventListener('mouseleave', () => { if (!drag) others().forEach(o => { o.querySelector('.xh').style.display = o.querySelector('.tip').style.display = 'none'; const d = o.querySelector('.chdots'); if (d) d.innerHTML = '' }) });
   el.addEventListener('mousedown', e => {
     if (!el._onZoom || e.button !== 0 || !el._c || !el._c.t.length) return;
     e.preventDefault();

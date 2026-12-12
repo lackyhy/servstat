@@ -273,3 +273,5 @@ pre.hex{margin:0;padding:10px;background:var(--code);border:1px solid var(--line
 .embed header.top .bar{display:none}
 nav.tabs .tabpause{margin-left:auto;flex:none;align-self:center;font-size:11px;padding:2px 9px}
 .chart .tip .tipmark{border-top:1px solid var(--line);margin-top:4px;padding-top:3px;white-space:normal;max-width:340px;font-family:var(--sans)}
+.chdots{position:absolute;inset:0;pointer-events:none}
+.chdots i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;border:2px solid var(--panel);box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
