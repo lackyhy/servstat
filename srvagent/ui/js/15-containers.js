@@ -48,7 +48,7 @@ function renderContainers(){
 const CACT = {start: 'запустить', stop: 'остановить', restart: 'перезапустить', pause: 'приостановить', unpause: 'продолжить', kill: 'убить (SIGKILL)', remove: 'УДАЛИТЬ'};
 async function containerAction(ids, action, name){
   const list = ids.split(',');
-  if (!confirm(`${CACT[action]} ${name}?` + (action === 'remove' ? '\n\nКонтейнер будет удалён (тома останутся).' : '') + (list.length > 1 ? `\n\nКонтейнеров: ${list.length}` : ''))) return;
+  if (!await ask(`${CACT[action]} ${name}?` + (action === 'remove' ? '\n\nКонтейнер будет удалён (тома останутся).' : '') + (list.length > 1 ? `\n\nКонтейнеров: ${list.length}` : ''))) return;
   toast(`${CACT[action]}: ${name}…`);
   const res = await Promise.allSettled(list.map(id => post('api/docker/action', {id, action})));
   const bad = res.find(r => r.status === 'rejected');
@@ -58,7 +58,7 @@ async function containerAction(ids, action, name){
 }
 function toggleImages(){ S.showImages = !S.showImages; $('#im-card').style.display = S.showImages ? '' : 'none'; imgT = 0; if (S.showImages) refreshNow() }
 $('#ct-img').onclick = toggleImages;
-$('#im-prune').onclick = async () => { if (!confirm('Удалить все висячие (dangling) образы?')) return; try { const r = await post('api/docker/prune', {}); toast(r.message); imgT = 0; refreshNow() } catch (e) { toast(e.message, true) } };
+$('#im-prune').onclick = async () => { if (!await ask('Удалить все висячие (dangling) образы?')) return; try { const r = await post('api/docker/prune', {}); toast(r.message); imgT = 0; refreshNow() } catch (e) { toast(e.message, true) } };
 function renderImages(){
   const im = S.images; if (!im) { $('#im-tbl').innerHTML = '<div class="empty">загрузка…</div>'; return }
   $('#im-tbl').innerHTML = table('images', [
@@ -71,7 +71,7 @@ function renderImages(){
   ], im, {sort: {k:'c', d:'desc'}});
   $$('[data-img]', $('#im-tbl')).forEach(b => b.onclick = async e => {
     e.stopPropagation();
-    if (!confirm('Удалить образ ' + b.dataset.img.slice(7, 19) + '?')) return;
+    if (!await ask('Удалить образ ' + b.dataset.img.slice(7, 19) + '?')) return;
     try { await post('api/docker/image/remove', {id: b.dataset.img.replace('sha256:', '')}); toast('образ удалён'); imgT = 0; refreshNow() } catch (er) { toast(er.message, true) }
   });
 }

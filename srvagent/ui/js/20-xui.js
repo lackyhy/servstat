@@ -63,10 +63,10 @@ function renderXUI(){
 }
 async function xuiRun(body, question, needs80){
   const r = S.xui;
-  if (question && !confirm(question)) return;
+  if (question && !await ask(question)) return;
   if (needs80 && r.port80){
     if (!r.port80Stop){ toast(`порт 80 занят ${r.port80} — остановить его автоматически нельзя, освободите порт вручную`, true); return }
-    if (!confirm(`Порт 80 занят: ${r.port80} (${r.port80Unit}).\n\nОстановить его на время проверки домена (несколько секунд) и сразу запустить обратно? acme.sh запомнит это и для автопродлений.`)) return;
+    if (!await ask(`Порт 80 занят: ${r.port80} (${r.port80Unit}).\n\nОстановить его на время проверки домена (несколько секунд) и сразу запустить обратно? acme.sh запомнит это и для автопродлений.`)) return;
     body = {...body, stop80: true};
   }
   try { const j = await post('api/xui/action', body); xuiJob(j.job) } catch (e) { toast(e.message, true) }

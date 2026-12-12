@@ -15,7 +15,7 @@ function f2bCell(ip, prefJail){
 async function f2bDo(action, jail, ip, force){
   try { await post('api/fail2ban', {action, jail, ip, force: !!force}); toast(`${ip}: ${action === 'ban' ? 'забанен' : 'разбанен'}`) }
   catch (e) {
-    if (/SSH-сессии/.test(e.message) && confirm(e.message + '\n\nВсё равно забанить?')) return f2bDo(action, jail, ip, true);
+    if (/SSH-сессии/.test(e.message) && await ask(e.message + '\n\nВсё равно забанить?')) return f2bDo(action, jail, ip, true);
     toast(e.message, true); return;
   }
   try { S.f2b = await api('api/fail2ban'); renderSecurity() } catch {}

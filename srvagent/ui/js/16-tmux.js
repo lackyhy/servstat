@@ -30,9 +30,9 @@ function renderTmux(){
 }
 async function txAction(act, sock, target, sname){
   let name = '';
-  if (act === 'kill-session' && !confirm(`Закрыть tmux-сессию «${sname}» со всеми окнами и процессами в ней?`)) return;
-  if (act === 'kill-pane' && !confirm(`Закрыть панель ${sname} и процесс в ней?`)) return;
-  if (act === 'rename'){ name = prompt('Новое имя сессии', sname); if (!name) return }
+  if (act === 'kill-session' && !await ask(`Закрыть tmux-сессию «${sname}» со всеми окнами и процессами в ней?`)) return;
+  if (act === 'kill-pane' && !await ask(`Закрыть панель ${sname} и процесс в ней?`)) return;
+  if (act === 'rename'){ name = await askText('Новое имя сессии', sname); if (!name) return }
   try { await post('api/tmux/action', {action: act, socket: sock, target, name}); toast('готово'); refreshNow() } catch (e) { toast(e.message, true) }
 }
 document.addEventListener('click', e => {
@@ -71,7 +71,7 @@ async function openPane(sock, pane, label){
   $('#tp-send').onclick = () => { const t = $('#tp-text').value; if (!t && !$('#tp-enter').checked) return; send({text: t, enter: $('#tp-enter').checked}); $('#tp-text').value = '' };
   $('#tp-text').onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); $('#tp-send').click() } };
   $$('[data-key]', $('#dr-b')).forEach(b => b.onclick = () => send({key: b.dataset.key}));
-  $('#tp-kill').onclick = async () => { if (!confirm(`Закрыть панель ${label}?`)) return; try { await post('api/tmux/action', {action: 'kill-pane', socket: sock, target: pane}); closeDrawer(); refreshNow() } catch (e) { toast(e.message, true) } };
+  $('#tp-kill').onclick = async () => { if (!await ask(`Закрыть панель ${label}?`)) return; try { await post('api/tmux/action', {action: 'kill-pane', socket: sock, target: pane}); closeDrawer(); refreshNow() } catch (e) { toast(e.message, true) } };
   $('#tp-n').onchange = load;
   const follow = () => { clearInterval(S.drTimer); S.drTimer = $('#tp-f').checked ? setInterval(load, 1500) : null };
   $('#tp-f').onchange = follow;

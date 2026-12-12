@@ -35,5 +35,5 @@ function termConnect(){
   ws.onclose = () => { if (T.ws === ws) $('#tm-st').innerHTML = '<span class="mute">соединение закрыто — «Переподключить»</span>' };
 }
 $('#tm-re').onclick = () => { if (S.term){ S.term.t.reset(); termConnect() } else termOpen() };
-$('#tm-tmux').onchange = e => { store.set('termTmux', e.target.checked); if (S.term && confirm('Переподключиться с новым режимом? Текущий сеанс оболочки закроется' + (e.target.checked ? '' : ' (tmux-сессия останется)') + '.')){ S.term.t.reset(); termConnect() } };
+$('#tm-tmux').onchange = async e => { store.set('termTmux', e.target.checked); if (S.term && await ask('Переподключиться с новым режимом? Текущий сеанс оболочки закроется' + (e.target.checked ? '' : ' (tmux-сессия останется)') + '.')){ S.term.t.reset(); termConnect() } };
 $('#tm-fs').onchange = e => { store.set('termFs', e.target.value); if (S.term){ S.term.t.options.fontSize = +e.target.value; S.term.fit.fit() } };

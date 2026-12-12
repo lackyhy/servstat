@@ -83,7 +83,7 @@ async function openProc(pid){
     <div class="tw">${sockTable('proc-s', d.sockets || [])}</div>
     <div class="sec">cgroup</div><pre class="log" style="max-height:100px">${esc(d.cgroup)}</pre>`;
   $$('[data-sig]', $('#dr-b')).forEach(b => b.onclick = async () => {
-    if (!confirm(`Отправить SIG${b.dataset.sig} процессу ${p.name} (${pid})?`)) return;
+    if (!await ask(`Отправить SIG${b.dataset.sig} процессу ${p.name} (${pid})?`)) return;
     try { await post('api/proc/signal', {pid, sig: b.dataset.sig}); toast(`SIG${b.dataset.sig} → ${pid}`); setTimeout(() => openProc(pid), 600) } catch (e) { toast(e.message, true) }
   });
 }

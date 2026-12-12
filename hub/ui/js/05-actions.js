@@ -12,13 +12,13 @@ const srvById = id => S.fleet?.servers.find(s => s.id === id);
 async function reconnect(id){ try { await send('POST', `/api/servers/${id}/reconnect`); toast('переподключаюсь…'); setTimeout(load, 1500) } catch (e) { toast(e.message, true) } }
 async function install(id){
   const s = srvById(id);
-  if (!confirm(`Установить / обновить srvagent ${S.fleet.agentVersion} на «${s.name}» (${s.host})?\n\nХаб загрузит бинарник в /opt/srvagent и создаст systemd-сервис srvagent.`)) return;
+  if (!await ask(`Установить / обновить srvagent ${S.fleet.agentVersion} на «${s.name}» (${s.host})?\n\nХаб загрузит бинарник в /opt/srvagent и создаст systemd-сервис srvagent.`)) return;
   try { const r = await send('POST', `/api/servers/${id}/install`); showJob(r.job, `Установка агента: ${s.name}`) } catch (e) { toast(e.message, true) }
 }
 async function removeSrv(id, uninstall){
   const s = srvById(id);
   const q = uninstall ? `Удалить агента с «${s.name}» (остановить сервис, удалить /opt/srvagent) и убрать сервер из хаба?` : `Убрать «${s.name}» из хаба? Агент на сервере продолжит работать.`;
-  if (!confirm(q)) return;
+  if (!await ask(q)) return;
   try {
     const r = await send('DELETE', `/api/servers/${id}` + (uninstall ? '?uninstall=1' : ''));
     if (r.job) showJob(r.job, `Удаление агента: ${s.name}`); else toast('сервер убран');
@@ -28,6 +28,6 @@ async function removeSrv(id, uninstall){
 }
 async function toggleDisabled(id){ const s = srvById(id); try { await send('PATCH', `/api/servers/${id}`, {disabled: !s.disabled}); load() } catch (e) { toast(e.message, true) } }
 $('#updAll').onclick = async () => {
-  if (!confirm(`Обновить агента до ${S.fleet.agentVersion} на всех серверах со старой версией?`)) return;
+  if (!await ask(`Обновить агента до ${S.fleet.agentVersion} на всех серверах со старой версией?`)) return;
   try { const r = await send('POST', '/api/update-all'); toast(`запущено обновлений: ${r.jobs.length}`); if (r.jobs.length === 1) showJob(r.jobs[0], 'Обновление агента') } catch (e) { toast(e.message, true) }
 };

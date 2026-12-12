@@ -44,10 +44,10 @@ function renderFiles(){
 document.addEventListener('click', async e => {
   if (S.tab !== 'files') return;
   const ren = e.target.closest('[data-fsren]'), del = e.target.closest('[data-fsdel]');
-  if (ren){ e.stopPropagation(); const n = ren.dataset.fsren, to = prompt('Новое имя', n); if (!to || to === n) return;
+  if (ren){ e.stopPropagation(); const n = ren.dataset.fsren, to = await askText('Новое имя', n); if (!to || to === n) return;
     try { await post('api/fs/op', {op: 'rename', path: fsJoin(S.fs.path, n), to: fsJoin(S.fs.path, to)}); fsGo(S.fs.path) } catch (er) { toast(er.message, true) } return }
   if (del){ e.stopPropagation(); const n = del.dataset.fsdel, dir = !!del.dataset.fsdir, p = fsJoin(S.fs.path, n);
-    if (!confirm(dir ? `Удалить каталог ${p} со всем содержимым?` : `Удалить ${p}?\n\nКопия файла останется в /var/lib/srvagent/backups.`)) return;
+    if (!await ask(dir ? `Удалить каталог ${p} со всем содержимым?` : `Удалить ${p}?\n\nКопия файла останется в /var/lib/srvagent/backups.`)) return;
     try { await post('api/fs/op', {op: 'delete', path: p, recursive: dir}); toast('удалено'); fsGo(S.fs.path) } catch (er) { toast(er.message, true) } return }
   if (e.target.closest('a,button')) return;
   if (e.target.closest('[data-fsup]')){ fsGo(fsParent(S.fs.path)); return }
@@ -59,14 +59,14 @@ $('#fs-path').addEventListener('keydown', e => { if (e.key === 'Enter') fsGo($('
 $('#fs-up').onclick = () => fsGo(fsParent(S.fs?.path || '/'));
 $('#fs-bm').onchange = e => { if (e.target.value) fsGo(e.target.value); e.target.value = '' };
 ['#fs-q', '#fs-hid'].forEach(sel => $(sel).addEventListener('input', () => renderFiles()));
-$('#fs-newd').onclick = async () => { const n = prompt('Имя новой папки'); if (!n) return; try { await post('api/fs/op', {op: 'mkdir', path: fsJoin(S.fs.path, n)}); fsGo(S.fs.path) } catch (e) { toast(e.message, true) } };
-$('#fs-newf').onclick = async () => { const n = prompt('Имя нового файла'); if (!n) return; const p = fsJoin(S.fs.path, n);
+$('#fs-newd').onclick = async () => { const n = await askText('Имя новой папки'); if (!n) return; try { await post('api/fs/op', {op: 'mkdir', path: fsJoin(S.fs.path, n)}); fsGo(S.fs.path) } catch (e) { toast(e.message, true) } };
+$('#fs-newf').onclick = async () => { const n = await askText('Имя нового файла'); if (!n) return; const p = fsJoin(S.fs.path, n);
   try { await post('api/fs/write', {path: p, text: '', create: true}); await fsGo(S.fs.path); fsOpen(p) } catch (e) { toast(e.message, true) } };
 $('#fs-upl').onclick = () => $('#fs-file').click();
 $('#fs-file').onchange = async e => {
   const dir = S.fs.path;
   for (const f of e.target.files){
-    if (S.fs.entries.some(x => x.name === f.name) && !confirm(`${f.name} уже есть в ${dir}. Заменить? (старая версия уйдёт в /var/lib/srvagent/backups)`)) continue;
+    if (S.fs.entries.some(x => x.name === f.name) && !await ask(`${f.name} уже есть в ${dir}. Заменить? (старая версия уйдёт в /var/lib/srvagent/backups)`)) continue;
     toast(`загружаю ${f.name}…`);
     try {
       const r = await fetch(`api/fs/upload?dir=${encodeURIComponent(dir)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', headers: {'X-Agent': '1'}, body: f});

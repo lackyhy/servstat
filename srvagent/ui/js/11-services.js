@@ -28,7 +28,7 @@ async function openService(unit){
   $$('[data-act]', $('#dr-b')).forEach(b => b.onclick = async () => {
     const a = b.dataset.act;
     const danger = /ssh/.test(unit) && (a === 'stop' || a === 'disable') ? '\n\nВНИМАНИЕ: это SSH — можно потерять доступ к серверу!' : '';
-    if (!confirm(`systemctl ${a} ${unit}?${danger}`)) return;
+    if (!await ask(`systemctl ${a} ${unit}?${danger}`)) return;
     try { await post('api/service', {unit, action: a}); toast(`${a} ${unit}: ok`); setTimeout(() => openService(unit), 800) } catch (e) { toast(e.message, true) }
   });
 }

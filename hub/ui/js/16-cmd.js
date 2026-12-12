@@ -57,7 +57,7 @@ $('#cm-run').onclick = async () => {
   const cmd = $('#cm-text').value.trim(), srv = cmSelected();
   if (!cmd){ toast('введите команду', true); return }
   if (!srv.length){ toast('выберите серверы', true); return }
-  if (CM_DANGER.test(cmd) && !confirm(`Выполнить на ${srv.length} серверах?\n\n${cmd}\n\n${srv.map(s => '• ' + s.name).join('\n')}`)) return;
+  if (CM_DANGER.test(cmd) && !await ask(`Выполнить на ${srv.length} серверах?\n\n${cmd}\n\n${srv.map(s => '• ' + s.name).join('\n')}`)) return;
   const hist = [cmd, ...store.get('cmHist', []).filter(c => c !== cmd)].slice(0, 30);
   store.set('cmHist', hist);
   $('#cm-hist').innerHTML = '<option value="">недавние команды…</option>' + hist.map(c => `<option>${esc(c)}</option>`).join('');
