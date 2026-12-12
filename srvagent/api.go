@@ -178,6 +178,22 @@ func (a *API) routes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/term", termHandler)
 	mux.HandleFunc("GET /api/backup", ServeBackup)
+	mux.HandleFunc("GET /api/audit", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, AuditCached(a.socks.Get(3*time.Second), r.URL.Query().Get("fresh") == "1"))
+	})
+	mux.HandleFunc("POST /api/audit/fix", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ ID string }
+		if err := readJSON(r, &req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		j, err := AuditFix(req.ID)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"job": j.ID})
+	})
 	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, TakeSnapshot(a.socks.Get(3*time.Second))) })
 	mux.HandleFunc("GET /api/procs", a.procs)
 	mux.HandleFunc("GET /api/proc", a.procDetail)
@@ -651,4 +667,4 @@ func features(xray bool) map[string]bool {
 const agentAPI = 2
 
 var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
-	"svcorigin", "features", "jobs", "exec", "search", "snapshot"}
+	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit"}

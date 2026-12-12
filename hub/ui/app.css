@@ -290,3 +290,11 @@ body.showpriv .eye .off{display:none}
 .evs{flex:none;font-weight:600;color:var(--text);text-decoration:none;min-width:70px}
 .evs:hover{color:var(--acc)}
 .evx{word-break:break-word}
+
+/* сводный аудит */
+.aurow2{display:flex;gap:12px;align-items:baseline;padding:9px 14px;border-bottom:1px solid var(--line)}
+.aurow2:last-child{border-bottom:0}
+.aurow2 .evs{min-width:110px}
+.ausc{font:600 16px var(--mono);flex:none;width:34px;text-align:right}
+.ausc.ok{color:var(--ok)}.ausc.warn{color:var(--warn)}.ausc.bad{color:var(--bad)}
+.aup{display:flex;flex-wrap:wrap;gap:4px;min-width:0}

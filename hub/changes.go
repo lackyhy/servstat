@@ -57,6 +57,11 @@ func (m *Manager) snapLoop() {
 				continue
 			}
 			m.CheckChanges(s.ID)
+			if srv, _, why := m.onlineNode(s.ID, "audit"); why == "" {
+				if r, err := m.fetchAudit(srv, true); err == nil {
+					m.auditDiff(s.ID, r)
+				}
+			}
 		}
 		time.Sleep(10 * time.Minute)
 	}

@@ -1,5 +1,43 @@
 // ---------- БЕЗОПАСНОСТЬ ----------
+// ---------- аудит ----------
+const AU_ORDER = {bad: 0, warn: 1, info: 2, ok: 3};
+const AU_MARK = {bad: '✗', warn: '!', info: 'i', ok: '✓'};
+async function loadAudit(fresh){
+  try { S.audit = await api('api/audit' + (fresh ? '?fresh=1' : '')); renderAudit() }
+  catch (e) { $('#au').innerHTML = `<div class="bad">${esc(e.message)}</div>` }
+}
+function renderAudit(){
+  const r = S.audit; if (!r) return;
+  const cls = r.score >= 85 ? 'ok' : r.score >= 60 ? 'warn' : 'bad';
+  $('#au-meta').innerHTML = `оценка <b class="${cls}">${r.score}</b>/100 · проблем ${r.bad} · предупреждений ${r.warn} · ${fAgo(r.t)}`;
+  const items = [...r.items].sort((a, b) => AU_ORDER[a.status] - AU_ORDER[b.status]);
+  const row = it => `<div class="aurow ${it.status}"><span class="aum">${AU_MARK[it.status]}</span><div class="aub"><div class="aut"><span class="mute">${esc(it.group)} ·</span> ${esc(it.title)}</div>${it.detail ? `<div class="aud">${esc(it.detail)}</div>` : ''}${it.hint && it.status !== 'ok' ? `<div class="auh">${esc(it.hint)}</div>` : ''}</div>${it.fix ? `<button class="btn sm ${it.status === 'bad' ? 'pri' : ''}" data-aufix="${esc(it.fix)}" data-autitle="${esc(it.fixTitle)}">исправить</button>` : ''}</div>`;
+  const bad = items.filter(i => i.status !== 'ok'), ok = items.filter(i => i.status === 'ok');
+  $('#au').innerHTML = (bad.length ? bad.map(row).join('') : '<div class="ok" style="padding:6px 0">Проблем не найдено.</div>') +
+    (ok.length ? `<details class="auok"><summary class="mute">в порядке: ${ok.length}</summary>${ok.map(row).join('')}</details>` : '');
+  $$('[data-aufix]', $('#au')).forEach(b => b.onclick = async () => {
+    if (!await ask(`${b.dataset.autitle}?\n\nКоманды выполнятся на сервере от root, ход будет виден в окне справа.`)) return;
+    try { const j = await post('api/audit/fix', {id: b.dataset.aufix}); auditJob(j.job) } catch (e) { toast(e.message, true) }
+  });
+}
+function auditJob(id){
+  drawer('Аудит', '<pre class="log" id="aj-out" style="max-height:none;min-height:50vh"></pre><div class="mute" id="aj-st" style="margin-top:8px"></div>');
+  const poll = async () => {
+    try {
+      const j = await api('api/jobs/' + id);
+      $('#dr-t').textContent = j.title;
+      const out = $('#aj-out'); if (!out) return;
+      out.innerHTML = j.lines.map(l => `<span class="${/✗|error|failed|ошибк|E:/i.test(l) ? 'e' : /✓/.test(l) ? 'ok' : ''}">${esc(l)}</span>`).join('\n');
+      out.scrollTop = out.scrollHeight;
+      if (j.done){ clearInterval(S.drTimer); $('#aj-st').innerHTML = j.ok ? '<span class="ok">✓ готово</span>' : `<span class="bad">✗ ${esc(j.err || 'ошибка')}</span>`; loadAudit(true) }
+    } catch (e) { $('#aj-st').textContent = e.message }
+  };
+  poll(); S.drTimer = setInterval(poll, 1000);
+}
+$('#au-go').onclick = () => { $('#au').innerHTML = '<span class="dim">проверяю…</span>'; loadAudit(true) };
+
 async function loadSecurity(){
+  if (!S.audit) loadAudit();
   const [ssh, fw, f2] = await Promise.all([api('api/ssh?hours=' + $('#sc-h').value), S.fw ? Promise.resolve(S.fw) : api('api/firewall'), api('api/fail2ban').catch(e => ({available: true, error: e.message, jails: [], banned: [], events: [], days: [], top: []}))]);
   S.ssh = ssh; S.fw = fw; S.f2b = f2; renderSecurity();
 }

@@ -197,6 +197,9 @@ func (a *API) routes(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{"chats": c})
 	})
 	mux.HandleFunc("GET /api/metrics", a.metricsSeries)
+	mux.HandleFunc("GET /api/audit", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"servers": a.m.FleetAudit(r.URL.Query().Get("fresh") == "1")})
+	})
 	mux.HandleFunc("POST /api/servers/{id}/changes", func(w http.ResponseWriter, r *http.Request) {
 		ch, err := a.m.CheckChanges(r.PathValue("id"))
 		if err != nil {

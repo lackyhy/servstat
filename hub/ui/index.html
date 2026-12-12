@@ -23,6 +23,7 @@
     <div class="hmenu"><button class="btn icon" id="hmenuBtn" title="ещё">⋯</button><div class="menu" id="hmenu">
       <button id="exportBtn" title="все серверы кодами servstat:… — перенести на другой компьютер">⇪ Экспорт серверов</button>
       <button id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">⇩ Импорт серверов</button>
+      <button id="auditBtn" title="проверка безопасности всех серверов: SSH, fail2ban, файрвол, открытые базы, обновления, пользователи">⚑ Аудит безопасности</button>
       <button id="eventsBtn" title="что происходило на всех серверах: связь, перезагрузки, сервисы, обновления, команды, изменения конфигов">◷ Хронология событий</button>
     </div></div>
     <button class="btn pri" id="addBtn">+ Сервер</button>
@@ -192,6 +193,13 @@
   <div class="foot"><span class="mute" id="job-st" style="margin-right:auto"></span><button class="btn" data-close>Закрыть</button></div>
 </div></div>
 
+<div class="modal" id="m-audit"><div class="dlg" style="width:min(1100px,100%)">
+  <h2>Аудит безопасности</h2>
+  <div class="evbar"><span class="mute" id="au-sum"></span><span class="sp"></span><button class="btn sm" id="au-fresh">Проверить заново</button></div>
+  <div id="au-list" class="evlist"></div>
+  <div class="mute" style="font-size:12px;margin-top:10px">Агент проверяет сервер сам: настройки SSH, fail2ban, файрвол, открытые наружу базы и Docker API, обновления безопасности, нужна ли перезагрузка, пользователей с правами root и без пароля, синхронизацию времени, привилегированные контейнеры. Исправления — на вкладке «Безопасность» сервера. Новые и исправленные проблемы попадают в хронологию.</div>
+  <div class="foot"><button class="btn" data-close>Закрыть</button></div>
+</div></div>
 <div class="modal" id="m-ev"><div class="dlg" style="width:min(980px,100%)">
   <h2 id="ev-title">События</h2>
   <div class="evbar"><div class="seg" id="ev-kind"></div><span class="sp"></span><button class="btn sm" id="ev-check" title="снять снимок состояния сейчас и сравнить с прошлым: пакеты, порты, сервисы, пользователи, SSH-ключи, cron, контейнеры">Δ проверить изменения</button><input type="search" id="ev-q" placeholder="фильтр по тексту"></div>
