@@ -58,3 +58,99 @@ $('#ms-run').onclick = async () => {
   try { msData = await send('POST', '/api/mesh/run'); msDraw() } catch (e) { toast(e.message, true) }
   b.disabled = false; b.textContent = 'Проверить сейчас';
 };
+
+// ---------- экспорт: картинка, «поделиться», CSV ----------
+const msName = ext => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `servstat-vpn-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.${ext}` };
+// адреса в выгрузке — как на экране: пока они скрыты, вместо адреса — «скрыт»
+const msHost = h => document.body.classList.contains('showpriv') ? h : 'скрыт';
+
+function msImage(){
+  const d = msData, T = d.targets || [], src = d.sources || [];
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  const C = {bg: v('--bg'), panel: v('--panel'), line: v('--line2'), text: v('--text'), mute: v('--mute'), ok: v('--ok'), warn: v('--warn'), bad: v('--bad')};
+  const k = 2, pad = 24, rowH = 34, colW = 128, headH = 40, font = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif', mono = 'ui-monospace, Menlo, Consolas, monospace';
+  const cv = document.createElement('canvas'), g0 = cv.getContext('2d');
+  g0.font = `600 13px ${font}`;
+  const srcW = Math.max(120, ...src.map(s => g0.measureText(s.name).width + 24));
+  const W = pad * 2 + srcW + colW * T.length, H = pad * 2 + 54 + headH + rowH * src.length + 40;
+  cv.width = W * k; cv.height = H * k;
+  const g = cv.getContext('2d'); g.scale(k, k);
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = C.text; g.font = `700 18px ${font}`; g.textBaseline = 'alphabetic'; g.fillText('Связность VPN', pad, pad + 18);
+  let bad = 0, warn = 0;
+  for (const s of src) for (const t of T){ const c = msCell(s.id, t); if (c?.cls === 'bad') bad++; if (c?.cls === 'warn') warn++ }
+  g.fillStyle = C.mute; g.font = `13px ${font}`;
+  g.fillText(`servstat · ${new Date(d.t).toLocaleString('ru-RU')} · недоступно ${bad} · частично ${warn}`, pad, pad + 40);
+  const y0 = pad + 54, x0 = pad + srcW;
+  const clip = (txt, w) => { let t = txt; while (t.length > 1 && g.measureText(t).width > w) t = t.slice(0, -2) + '…'; return t };
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `600 12px ${font}`; g.fillStyle = C.mute;
+  T.forEach((t, i) => g.fillText(clip(t.name, colW - 10), x0 + colW * i + colW / 2, y0 + headH / 2));
+  g.textAlign = 'left'; g.fillText('откуда \\ куда', pad, y0 + headH / 2);
+  src.forEach((s, r) => {
+    const y = y0 + headH + rowH * r;
+    g.fillStyle = C.text; g.font = `600 13px ${font}`; g.textAlign = 'left';
+    g.fillText(clip(s.name, srcW - 16), pad, y + rowH / 2);
+    T.forEach((t, i) => {
+      const x = x0 + colW * i, c = msCell(s.id, t);
+      if (!c){ g.fillStyle = C.panel; g.fillRect(x + 2, y + 2, colW - 4, rowH - 4); return }
+      const col = c.cls === 'ok' ? C.ok : c.cls === 'warn' ? C.warn : c.cls === 'bad' ? C.bad : C.mute;
+      g.globalAlpha = c.cls === 'mute' ? .06 : .16; g.fillStyle = col; g.beginPath(); g.roundRect(x + 2, y + 2, colW - 4, rowH - 4, 6); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = col; g.font = `600 12px ${mono}`; g.textAlign = 'center';
+      g.fillText(clip(c.txt, colW - 10), x + colW / 2, y + rowH / 2 + 1);
+    });
+  });
+  const ly = y0 + headH + rowH * src.length + 22; g.textAlign = 'left'; g.font = `12px ${font}`;
+  let lx = pad;
+  for (const [c, t] of [[C.ok, 'открывается (время подключения)'], [C.warn, 'частично или с потерями'], [C.bad, 'не открывается']]){
+    g.fillStyle = c; g.beginPath(); g.arc(lx + 5, ly, 5, 0, 7); g.fill();
+    g.fillStyle = C.mute; g.fillText(t, lx + 15, ly + 1); lx += g.measureText(t).width + 40;
+  }
+  return new Promise(res => cv.toBlob(res, 'image/png'));
+}
+
+const csvCell = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
+const csvBlob = rows => new Blob(['﻿' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'});
+function msCSVMatrix(){
+  const T = msData.targets || [];
+  return csvBlob([['откуда \\ куда', ...T.map(t => t.name)], ...msData.sources.map(s => [s.name, ...T.map(t => { const c = msCell(s.id, t); return c ? c.txt : '' })])]);
+}
+function msCSVPorts(){
+  const rows = [['откуда', 'куда', 'адрес', 'порт', 'что слушает', 'сейчас, мс', 'статус', 'потери за сутки, %', 'проверок']];
+  for (const s of msData.sources) for (const t of msData.targets || []){
+    if (s.id === t.id) continue;
+    const pm = msData.cells?.[s.id] || {};
+    for (const p of t.ports){
+      const c = pm[p.host + ':' + p.port], rst = msData.restricted?.[p.host + ':' + p.port];
+      const st = !c ? 'нет данных' : c.ms > 0 ? 'открыт' : rst && s.id !== 'hub' ? 'закрыт файрволом для серверов' : (c.err || 'не открывается');
+      rows.push([s.name, t.name, msHost(p.host), p.port, p.label, c && c.ms > 0 ? c.ms.toFixed(1).replace('.', ',') : '', st, c ? c.loss.toFixed(0) : '', c ? c.n : '']);
+    }
+  }
+  return csvBlob(rows);
+}
+
+// сохранить / поделиться файлом: в приложении для iPhone — системное окно «Поделиться», иначе скачать
+async function shareFile(name, blob, share){
+  if (typeof NATIVE !== 'undefined' && NATIVE){
+    const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob) });
+    NATIVE.postMessage({type: 'share', name, mime: blob.type, data: b64}); return;
+  }
+  const file = new File([blob], name, {type: blob.type});
+  if (share && navigator.canShare?.({files: [file]})){
+    try { await navigator.share({files: [file], title: 'Связность VPN'}); return } catch (e) { if (e.name === 'AbortError') return }
+  }
+  if (share && blob.type === 'image/png' && navigator.clipboard?.write){
+    try { await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); toast('картинка скопирована — вставьте в чат'); return } catch {}
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
+}
+$('#m-mesh').addEventListener('click', async e => {
+  const b = e.target.closest('[data-msx]'); if (!b) return;
+  if (!msData?.t){ toast('проверок ещё не было', true); return }
+  try {
+    const x = b.dataset.msx;
+    if (x === 'png' || x === 'share') await shareFile(msName('png'), await msImage(), x === 'share');
+    if (x === 'csv') await shareFile(msName('csv'), msCSVMatrix());
+    if (x === 'csvp') await shareFile(msName('csv').replace('vpn-', 'vpn-ports-'), msCSVPorts());
+  } catch (err) { toast(err.message, true) }
+});
