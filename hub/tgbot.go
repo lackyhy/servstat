@@ -231,8 +231,8 @@ func (n *Notifier) callback(cqID, data string, msgID int64) {
 	act, id := f[0], f[1]
 	now := time.Now()
 	switch act {
-	case "a", "m", "u":
-		a, mins := map[string]string{"a": "ack", "m": "mute", "u": "unmute"}[act], 0
+	case "a", "m", "u", "i":
+		a, mins := map[string]string{"a": "ack", "m": "mute", "u": "unmute", "i": "ignore"}[act], 0
 		if len(f) > 2 {
 			mins, _ = strconv.Atoi(f[2])
 		}
@@ -241,7 +241,7 @@ func (n *Notifier) callback(cqID, data string, msgID int64) {
 			n.answer(cqID, err.Error())
 			return
 		}
-		n.answer(cqID, map[string]string{"a": "принято", "m": "заглушено", "u": "заглушка снята"}[act])
+		n.answer(cqID, map[string]string{"a": "принято", "m": "заглушено", "u": "заглушка снята", "i": "больше не слежу — вернуть можно в настройках уведомлений"}[act])
 		n.mu.Lock()
 		txt, shared := inc.incMsg(now), inc.Shared
 		inc.dirty = false

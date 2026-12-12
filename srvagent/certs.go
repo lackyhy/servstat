@@ -24,6 +24,7 @@ type CertInfo struct {
 	NotAfter   int64    `json:"notAfter"`
 	Days       int      `json:"days"` // осталось дней (отрицательно — истёк)
 	UsedBy     []string `json:"usedBy,omitempty"`
+	Unused     bool     `json:"unused,omitempty"`     // давно истёк и нигде не используется
 	Served     bool     `json:"served,omitempty"`     // именно он отдаётся на 127.0.0.1:443 для своего домена
 	Superseded bool     `json:"superseded,omitempty"` // для тех же доменов есть более свежий
 	Foreign    bool     `json:"foreign,omitempty"`    // выписан на IP, которого нет на сервере
@@ -175,7 +176,9 @@ func scanCerts() CertReport {
 	rep := CertReport{At: time.Now().UnixMilli()}
 	for i := range out {
 		c := &out[i]
-		working := len(c.UsedBy) > 0 || (!c.Superseded && !c.Foreign)
+		// истёк больше недели назад, а его никто не отдаёт и в конфигах его нет — брошенный, не тревога
+		c.Unused = len(c.UsedBy) == 0 && c.Days < -7
+		working := len(c.UsedBy) > 0 || (!c.Superseded && !c.Foreign && !c.Unused)
 		switch {
 		case !working:
 			c.Status = "old"

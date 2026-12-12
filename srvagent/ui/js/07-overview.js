@@ -14,7 +14,7 @@ function renderOverview(){
     kpi('Диск занят', fPct(fsMax), s.fs.map(f => `${esc(f.mount)} ${fPct(f.used / f.total * 100)}`).join(' · '), fsMax > 90 ? 'bad' : fsMax > 80 ? 'warn' : '');
   // масштаб (протяжка мышью): последние 10 мин — живые точки каждые 2 с, глубже — долгая история
   const Z = S.ovZoom, liveFrom = h.length ? h[0].t : Date.now();
-  let long = S.ovRange !== '10m' && S.hist, hh = long ? S.hist.points : h, copt = {group: 'ov', onZoom: ovZoom};
+  let long = S.ovRange !== '10m' && S.hist, hh = long ? S.hist.points : h, copt = {group: 'ov', onZoom: ovZoom, marks: true};
   if (Z){
     if (Z.t0 < liveFrom) zoomHist(Z); // отрезок ушёл из живых 10 минут (или был глубже) — нужна долгая история
     const src = Z.t0 >= liveFrom ? h : (S.zhist && S.zhist.key === Z.key ? S.zhist.points : []);

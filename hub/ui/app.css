@@ -327,7 +327,7 @@ body.showpriv .eye .off{display:none}
 }
 
 /* ---------- мобильная версия (body.mob, ширина до 700px; 25-mobile.js) ---------- */
-.mtab,#sv-more{display:none}
+.mtab{display:none}
 @media (max-width:700px){
   :root{--tabh:56px;--safeb:env(safe-area-inset-bottom,0px)}
   input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important} /* iOS не приближает страницу при вводе */
@@ -567,3 +567,59 @@ details.auth[open]>summary::before{content:"▾ "}
 .inc-srv{color:var(--text);font-weight:600;text-decoration:none}
 .inc-srv:hover{text-decoration:underline}
 .inc-more{margin:6px 0 0 10px}
+.nt-ign{display:grid;gap:4px;font-size:13px}
+.nt-ign>div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+
+/* панель сервера: одна строка */
+.sv-mw{position:relative;display:inline-flex}
+.sv-mw .menu{right:0;top:calc(100% + 6px)}
+#sv-more{display:inline-flex;align-items:center;justify-content:center}
+#sv-sub{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#sv-sub b{color:var(--text);font-weight:600}
+.sbar{flex-wrap:nowrap}
+.sbar>#sv-acts{display:inline-flex;gap:6px;flex:none}
+
+/* таблица серверов: сортировка по заголовку */
+.tw th.srt{cursor:pointer;user-select:none;white-space:nowrap}
+.tw th.srt:hover{color:var(--text)}
+.tw th.srt.on{color:var(--acc)}
+.tw th.srt.on::after{content:" ▾";font-size:10px}
+.tw th.srt.on.rev::after{content:" ▴"}
+.tw .cc{font-family:var(--mono);color:var(--text);font-weight:600}
+
+/* карта связности */
+.msmap{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.msmap svg{display:block;width:100%;height:auto;max-height:62vh}
+.msmap .msg line{stroke:var(--line);stroke-width:1}
+.msmap .msg text{fill:var(--dim);font:10px var(--mono)}
+.msl line{stroke-width:2;stroke-linecap:round}
+.msl line.hit{stroke:transparent!important;stroke-width:14;cursor:pointer}
+.msl.ok line{stroke:var(--ok);opacity:.35}
+.msl.warn line{stroke:var(--warn);opacity:.85;stroke-dasharray:6 5}
+.msl.bad line{stroke:var(--bad);stroke-width:3}
+.msl:hover line:not(.hit){opacity:1;stroke-width:4}
+.msn circle{fill:var(--acc);stroke:var(--panel);stroke-width:2}
+.msn.bad circle{fill:var(--bad)}
+.msn text{fill:var(--text);font:600 13px var(--sans);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.msn text.cc{fill:var(--mute);font:11px var(--mono)}
+.msleg{display:flex;gap:14px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);font-size:12px}
+.msleg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.msleg i.ok{background:var(--ok)}.msleg i.warn{background:var(--warn)}.msleg i.bad{background:var(--bad)}
+
+/* быстрый переход Cmd+K */
+.pal-bg{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding-top:12vh}
+.pal-bg.on{display:flex}
+.pal{width:min(640px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden}
+.pal input{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:14px 16px;font-size:16px;color:var(--text);outline:none;border-radius:0}
+.pal-list{max-height:52vh;overflow:auto;padding:4px}
+.pal-i{display:flex;gap:10px;align-items:baseline;padding:8px 12px;border-radius:7px;cursor:pointer;font-size:14px}
+.pal-i.on{background:var(--line)}
+.pal-k{flex:none;width:72px;font-size:11px;color:var(--dim)}
+.pal-t{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pal-s{margin-left:auto;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.pal-f{padding:7px 14px;border-top:1px solid var(--line);font-size:11.5px}
+#sv-ips{flex:none;flex-wrap:nowrap!important;white-space:nowrap}
+#sv-ips .ip{flex:none}
+.msmap .mscl{fill:var(--dim);font:11px var(--mono)}
+.msn.nodata circle{fill:var(--dim)}
+.msn.nodata text{fill:var(--mute)}

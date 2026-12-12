@@ -159,8 +159,7 @@
       <span class="mute mono" id="sv-sub"></span><span class="ips" id="sv-ips"></span>
       <span class="sp"></span>
       <span id="sv-acts"></span>
-      <a class="btn sm" id="sv-newtab" target="_blank" rel="noopener">↗ в отдельной вкладке</a>
-      <button class="btn sm mbtn" id="sv-more" aria-label="действия сервера">⋯</button>
+      <span class="sv-mw"><button class="btn sm mbtn" id="sv-more" aria-label="действия сервера" title="все действия">⋯</button><div class="menu" id="sv-menu"></div></span>
     </div>
     <iframe id="frame" title="панель сервера"></iframe>
   </section>
@@ -239,8 +238,9 @@
 
 <div class="modal" id="m-mesh"><div class="dlg" style="width:min(1200px,100%)">
   <h2>Связность VPN</h2>
-  <div class="evbar"><span class="mute" id="ms-sum"></span><span class="sp"></span><button class="btn sm" id="ms-run">Проверить сейчас</button></div>
+  <div class="evbar"><span class="mute" id="ms-sum"></span><span class="sp"></span><div class="seg" id="ms-view"><button data-v="tbl">Матрица</button><button data-v="map">Карта</button></div><button class="btn sm" id="ms-run">Проверить сейчас</button></div>
   <div class="tw" id="ms-tbl"></div>
+  <div id="ms-map" class="msmap" style="display:none"></div>
   <div id="ms-det" style="margin-top:12px"></div>
   <div class="mute" style="font-size:12px;margin-top:10px">Строки — откуда проверяем, столбцы — куда. Раз в 5 минут каждый сервер и этот компьютер пробуют TCP-подключение к VPN- и SSH-портам остальных серверов (порты берутся из снимка состояния: xray, x-ui, sing-box, caddy, nginx, socat, sshd и подобные). Зелёное — открывается (время подключения), жёлтое — открываются не все порты или были потери за сутки, красное — не открывается. Если порт пропал только с части серверов — похоже на блокировку: запись в хронологию и Telegram. Клик по ячейке — подробности по портам.</div>
   <div class="foot msx"><button class="btn" data-msx="share" title="картинка матрицы — отправить или сохранить">Поделиться</button><button class="btn" data-msx="png" title="скачать картинку матрицы">Картинка</button><button class="btn" data-msx="csv" title="таблица как на экране — открывается в Excel, Numbers, Google Таблицах">CSV</button><button class="btn" data-msx="csvp" title="подробно: каждая пара серверов и каждый порт — время, статус, потери">CSV по портам</button><span class="sp"></span><button class="btn" data-close>Закрыть</button></div>
@@ -285,6 +285,8 @@
     <label><span>напоминать, если проблема не ушла, каждые <input type="number" id="nt-rep" min="0" step="0.5" style="width:60px"> ч</span><span class="mute">0 — не напоминать</span></label>
     <label><span><input type="checkbox" id="nt-res"> сообщать «снова в норме»</span></label>
   </div>
+  <h3 class="nt-h">Не слежу</h3>
+  <div class="nt-ign" id="nt-ign"></div>
   <h3 class="nt-h">При блокировке VPN-порта</h3>
   <div class="hint" style="margin-bottom:8px">Команда, которую бот предложит выполнить на заблокированном сервере: кнопка «Действие при блокировке» в сообщении, выполняется только после второго нажатия «Да». Например, сменить порт в x-ui или переключить DNS-запись на запасной сервер. Подставляются <code>{port}</code>, <code>{ports}</code>, <code>{src}</code> (откуда не открывается), <code>{server}</code>. Пусто — кнопки нет.</div>
   <div class="nt-block" id="nt-block"></div>

@@ -264,6 +264,7 @@ type Manager struct {
 	client  *http.Client
 	metrics *metricStore
 	notify  *Notifier
+	geo     *geoStore
 	events  *eventStore
 }
 
@@ -279,6 +280,9 @@ func NewManager(st *Store, pidFile string) *Manager {
 func (m *Manager) Start() {
 	m.killStaleTunnels()
 	m.notify = newNotifier(m, filepath.Dir(m.pidFile))
+	ignoreKey = m.notify.ignored
+	m.geo = newGeoStore(filepath.Dir(m.pidFile))
+	go m.geoLoop()
 	go m.notify.Loop()
 	loadHubSettings(filepath.Dir(m.pidFile))
 	go m.backupLoop()
@@ -751,12 +755,19 @@ type Status struct {
 	HasKey   bool        `json:"hasKey,omitempty"`  // свой приватный ключ в хабе
 	HasPass  bool        `json:"hasPass,omitempty"` // сохранён пароль SSH
 	Ping     *PingSum    `json:"ping,omitempty"`
+	Geo      *SrvGeo     `json:"geo,omitempty"` // где стоит (по внешнему IP)
 }
 
 func (n *Node) Status(s Server, agentVer string) Status {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: n.failedSvcs, Busy: n.busy, Diag: n.diag, HasKey: hasKey(s.ID), HasPass: hasPass(s.ID)}
+	var failed []string
+	for _, f := range n.failedSvcs {
+		if !ignoreKey(s.ID + ":svc:" + f) {
+			failed = append(failed, f)
+		}
+	}
+	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: failed, Busy: n.busy, Diag: n.diag, HasKey: hasKey(s.ID), HasPass: hasPass(s.ID)}
 	if !n.lastOK.IsZero() {
 		st.LastOK = n.lastOK.UnixMilli()
 	}
@@ -805,10 +816,10 @@ func (n *Node) Status(s Server, agentVer string) Status {
 		if x.CapErr != "" {
 			st.Alerts = append(st.Alerts, "захват: "+x.CapErr)
 		}
-		for _, f := range n.failedSvcs {
+		for _, f := range failed {
 			st.Alerts = append(st.Alerts, "упал "+f)
 		}
-		if x.CertWarn > 0 && x.CertDays != nil {
+		if x.CertWarn > 0 && x.CertDays != nil && !ignoreKey(s.ID+":cert:"+firstName(x.CertName)) {
 			if *x.CertDays < 0 {
 				st.Alerts = append(st.Alerts, fmt.Sprintf("SSL %s истёк %d дн. назад", firstName(x.CertName), -*x.CertDays))
 			} else {
@@ -842,7 +853,9 @@ func (m *Manager) Fleet() []Status {
 		if n == nil {
 			n = m.spawn(s.ID)
 		}
-		out = append(out, n.Status(s, av))
+		st := n.Status(s, av)
+		st.Geo = m.geo.get(s.ID)
+		out = append(out, st)
 	}
 	return out
 }

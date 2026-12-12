@@ -66,3 +66,29 @@ func TestIncidentBurst(t *testing.T) {
 		t.Fatalf("%q", sent)
 	}
 }
+
+// «не следить»: инцидент закрывается без «снова в норме», и сервис больше не тревога
+func TestIncidentIgnore(t *testing.T) {
+	n := newNotifier(&Manager{}, t.TempDir())
+	ignoreKey = n.ignored
+	defer func() { ignoreKey = func(string) bool { return false } }()
+	var sent []string
+	n.sendFn = func(_, _, text string) error { sent = append(sent, text); return nil }
+	set := NotifySettings{Enabled: true, Token: "x", ChatID: "1", Resolved: true}
+	n.set = set
+	now := time.Now()
+	n.apply([]cond{{key: "a:svc:networking.service", rule: "service", text: "a: упал networking"}}, set, now)
+	if len(n.incs) != 1 || len(sent) != 1 {
+		t.Fatalf("%d %q", len(n.incs), sent)
+	}
+	if _, err := n.incAction(n.incs[0].ID, "ignore", 0); err != nil {
+		t.Fatal(err)
+	}
+	if !ignoreKey("a:svc:networking.service") || n.incs[0].State != "resolved" {
+		t.Fatal("не записалось")
+	}
+	n.apply(nil, n.set, now.Add(10*time.Minute))
+	if len(sent) != 1 {
+		t.Fatalf("лишнее: %q", sent[1:])
+	}
+}

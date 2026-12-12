@@ -17,7 +17,7 @@ function renderCerts(){
   const row = c => {
     const cls = c.status === 'expired' ? 'bad' : c.status === 'soon' ? 'warn' : c.status === 'old' ? 'dim' : 'ok';
     const d = c.days < 0 ? `истёк ${-c.days} дн. назад` : `${c.days} дн.`;
-    const why = c.status === 'old' ? (c.superseded ? 'заменён более новым' : c.foreign ? 'выписан на чужой IP' : '') : (c.usedBy?.length ? 'используют: ' + c.usedBy.join(', ') : 'в конфигах не найден');
+    const why = c.status === 'old' ? (c.superseded ? 'заменён более новым' : c.foreign ? 'выписан на чужой IP' : c.unused ? 'давно истёк и нигде не используется' : '') : (c.usedBy?.length ? 'используют: ' + c.usedBy.join(', ') : 'в конфигах не найден');
     return `<div class="cert ${c.status === 'old' ? 'old' : ''}"><span class="nm" title="${esc(c.names.join(', '))}">${esc(c.names[0] || '?')}${c.names.length > 1 ? ` <span class="dim">+${c.names.length - 1}</span>` : ''}</span><span class="d ${cls}">${d}</span>
       <span class="sub" title="${esc(c.path)}">${esc(why)} · ${esc(c.issuer)} · до ${new Date(c.notAfter).toLocaleDateString('ru-RU')} · ${esc(c.path)}</span></div>`;
   };

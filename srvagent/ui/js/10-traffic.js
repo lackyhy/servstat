@@ -60,7 +60,7 @@ function renderTraffic(){
     (f ? kpi('По фильтру', `<span class="in">↓${fBit(f.rateIn)}</span>`, `<span class="out">↑ ${fBit(f.rateOut)}</span> · ${f.matched} из ${f.total} потоков`) : '') +
     (f ? kpi('Объём по фильтру', fB(f.sumIn + f.sumOut), `<span class="in">↓ ${fB(f.sumIn)}</span> · <span class="out">↑ ${fB(f.sumOut)}</span>`) : '');
   // приближение: протяжка мышью по графику, двойной клик — сброс; отрезок держится, пока он есть в живом окне
-  let th = h, topt = {onZoom: trZoom};
+  let th = h, topt = {onZoom: trZoom, marks: true};
   if (S.trZoom){
     th = h.filter(x => x.t >= S.trZoom[0] && x.t <= S.trZoom[1]);
     if (th.length < 2){ S.trZoom = null; th = h } // отрезок ушёл из живого окна

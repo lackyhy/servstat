@@ -189,7 +189,8 @@ function incRow(x, open){
   const dur = x.state === 'resolved' ? 'длилось ' + incDur(x.end - x.start) : (x.state === 'calming' ? 'пропало, жду · ' : '') + 'длится ' + incDur(now - x.start);
   const tags = [x.unstable && '<span class="inc-t warn">нестабильно</span>', x.ack && '<span class="inc-t">принято</span>',
     x.muted > now && `<span class="inc-t">тихо до ${new Date(x.muted).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'})}</span>`].filter(Boolean).join('');
-  const btns = open ? `${x.ack ? '' : `<button class="btn xs" data-inc="${x.id}" data-act="ack">Принял</button>`}${x.muted > now ? `<button class="btn xs" data-inc="${x.id}" data-act="unmute">Снять тишину</button>` : `<button class="btn xs" data-inc="${x.id}" data-act="mute" data-min="60">Тихо 1 ч</button>`}` : '';
+  const canIgn = (x.rule === 'service' && x.meta?.svc) || (x.rule === 'cert' && x.meta?.cert);
+  const btns = open ? `${canIgn ? `<button class="btn xs ghost" data-inc="${x.id}" data-act="ignore" title="больше не считать это проблемой — вернуть можно в настройках уведомлений">Не следить</button>` : ''}${x.ack ? '' : `<button class="btn xs" data-inc="${x.id}" data-act="ack">Принял</button>`}${x.muted > now ? `<button class="btn xs" data-inc="${x.id}" data-act="unmute">Снять тишину</button>` : `<button class="btn xs" data-inc="${x.id}" data-act="mute" data-min="60">Тихо 1 ч</button>`}` : '';
   const last = x.notes?.length ? ' · ' + esc(x.notes[x.notes.length - 1].replace(/^\S+ \S+ /, '')) : '';
   const who = evState.id ? '' : `<a class="inc-srv" href="#/events/${x.server}">${esc(evSrvName(x.server))}</a> `;
   return `<div class="inc-r lv-${x.level}${open ? '' : ' done'}"><div class="inc-m"><div><span class="inc-k">${INC_RULE[x.rule] || esc(x.rule)}</span> ${who}${privIPs(x.title)} ${tags}</div>
@@ -211,6 +212,11 @@ $('#inc-box').addEventListener('click', async e => {
   if (e.target.id === 'inc-all'){ evState.incAll = !evState.incAll; incDraw(); return }
   if (e.target.id === 'inc-tg'){ store.set('inc.done', !store.get('inc.done', false)); incDraw(); return }
   const b = e.target.closest('[data-inc]'); if (!b) return;
+  if (b.dataset.act === 'ignore'){
+    const x = [...evState.inc.open].find(i => i.id === b.dataset.inc);
+    const what = x?.meta?.svc ? `сервис ${x.meta.svc}` : `сертификат ${x?.meta?.cert}`;
+    if (!await ask(`Больше не следить: ${what} на ${evSrvName(x?.server)}? Он перестанет попадать в проблемы и уведомления. Вернуть можно в настройках уведомлений.`)) return;
+  }
   try {
     await send('POST', `/api/incidents/${b.dataset.inc}/${b.dataset.act}`, {minutes: +b.dataset.min || 0});
     evState.inc = await api('/api/incidents'); incDraw();

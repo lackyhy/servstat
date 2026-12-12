@@ -30,8 +30,10 @@ for (const sel of ['#po-seg', '#tr-seg', '#sv-seg', '#lg-seg', '#ct-seg']){
 setSeg('#tr-seg', S.trSub);
 setSeg('#ov-rng', S.ovRange);
 ['#pr-q', '#pr-k', '#pr-net', '#pr-tree', '#ct-q', '#ct-grp', '#po-proto', '#po-state', '#po-q', '#po-pub', '#sv-q', '#sv-orig'].forEach(s => $(s).addEventListener('input', () => render()));
-function togglePause(){ S.paused = !S.paused; $('#pauseBtn').textContent = S.paused ? '▶ продолжить' : '‖ пауза'; $('#pauseBtn').classList.toggle('on', S.paused); if (!S.paused) refreshNow() }
+const EMBED = document.documentElement.classList.contains('embed');
+function togglePause(){ S.paused = !S.paused; $('#pauseBtn').textContent = EMBED ? (S.paused ? '▶' : '‖') : S.paused ? '▶ продолжить' : '‖ пауза'; $('#pauseBtn').classList.toggle('on', S.paused); if (!S.paused) refreshNow() }
 $('#pauseBtn').onclick = togglePause;
+if (EMBED){ const p = $('#pauseBtn'); p.classList.add('tabpause'); p.textContent = '‖'; p.title = 'пауза автообновления (пробел)'; $('#tabs').appendChild(p) }
 $('#privBtn').onclick = () => { const on = !document.body.classList.contains('showpriv'); document.body.classList.toggle('showpriv', on); try { localStorage.setItem('hub.showPriv', JSON.stringify(on)) } catch {} };
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab) });
 const TABS = ['overview','procs','ports','traffic','services','containers','tmux','xray','xui','files','term','logs','security'];

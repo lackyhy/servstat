@@ -40,6 +40,71 @@ function msDraw(){
   $('#ms-sum').innerHTML = `проверено ${fAgo(d.t)}${d.running ? ' · идёт проверка…' : ''} · недоступно ${bad} · частично ${warn}`;
   $$('[data-ms]').forEach(td => td.onclick = () => { msSel = td.dataset.ms.split('|'); msDraw(); msDetail() });
   if (msSel) msDetail();
+  msMap();
+}
+
+// ---------- карта: серверы по координатам внешнего IP, линии — связность между ними ----------
+let msView = store.get('ms.view', 'tbl');
+function msViewSet(v){
+  msView = v; store.set('ms.view', v);
+  $$('#ms-view button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#ms-tbl').style.display = v === 'tbl' ? '' : 'none'; $('#ms-map').style.display = v === 'map' ? '' : 'none';
+  if (v === 'map') msMap();
+}
+$('#ms-view').onclick = e => { const b = e.target.closest('button'); if (b) msViewSet(b.dataset.v) };
+msViewSet(msView);
+const MS_RANK = {bad: 3, warn: 2, ok: 1, mute: 0};
+function msMap(){
+  const box = $('#ms-map');
+  if (msView !== 'map' || !msData?.t) return;
+  const T = msData.targets || [];
+  // все серверы с координатами; кого не было в последней проверке (был без связи) — серым
+  const pts = (S.fleet?.servers || []).filter(s => s.geo && (s.geo.lat || s.geo.lon));
+  const inMesh = id => T.some(t => t.id === id) || msData.sources.some(x => x.id === id);
+  if (pts.length < 2){ box.innerHTML = '<div class="empty">координаты серверов ещё не известны — хаб узнаёт их у агентов в первые минуты после запуска</div>'; return }
+  // проекция: долгота сжата по косинусу средней широты, всё вписано в рамку с полями
+  const W = 1000, H = 540, pad = 70;
+  const mid = pts.reduce((a, s) => a + s.geo.lat, 0) / pts.length * Math.PI / 180, k = Math.cos(mid);
+  const px = s => s.geo.lon * k, py = s => -s.geo.lat;
+  let x0 = Math.min(...pts.map(px)), x1 = Math.max(...pts.map(px)), y0 = Math.min(...pts.map(py)), y1 = Math.max(...pts.map(py));
+  const minSpan = 6; if (x1 - x0 < minSpan){ const c = (x0 + x1) / 2; x0 = c - minSpan / 2; x1 = c + minSpan / 2 } if (y1 - y0 < minSpan / 2){ const c = (y0 + y1) / 2; y0 = c - minSpan / 4; y1 = c + minSpan / 4 }
+  const sc = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0));
+  const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+  const P = {};
+  pts.forEach(s => { P[s.id] = {x: ox + (px(s) - x0) * sc, y: oy + (py(s) - y0) * sc, s} });
+  // серверы в одном городе — раздвигаем по кругу
+  const groups = {};
+  Object.values(P).forEach(p => { const key = Math.round(p.x / 18) + ':' + Math.round(p.y / 18); (groups[key] = groups[key] || []).push(p) });
+  const clusters = [];
+  Object.values(groups).forEach(g => { if (g.length < 2) return; const cx = g.reduce((a, p) => a + p.x, 0) / g.length, cy = g.reduce((a, p) => a + p.y, 0) / g.length, r = 26 + g.length * 7;
+    g.forEach((p, i) => { const a = i / g.length * 2 * Math.PI - Math.PI / 2; p.x = cx + r * Math.cos(a); p.y = cy + r * Math.sin(a); p.left = Math.cos(a) < -0.2; p.inCl = true });
+    const s0 = g[0].s; clusters.push(`<text class="mscl" x="${cx}" y="${cy + 4}" text-anchor="middle">${esc(s0.geo.cc)}${s0.geo.city ? ' · ' + esc(s0.geo.city) : ''}</text>`) });
+  // сетка широт и долгот через 5 градусов
+  let grid = '';
+  const lon = v => ox + (v * k - x0) * sc, lat = v => oy + (-v - y0) * sc;
+  for (let v = Math.floor((x0 / k - 30) / 5) * 5; v <= x1 / k + 30; v += 5){ const x = lon(v); if (x > -10 && x < W + 10) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${H}"/><text x="${x + 3}" y="${H - 6}">${v}°</text>` }
+  for (let v = Math.floor((-y1 - 20) / 5) * 5; v <= -y0 + 20; v += 5){ const y = lat(v); if (y > -10 && y < H + 10) grid += `<line x1="0" y1="${y}" x2="${W}" y2="${y}"/><text x="4" y="${y - 3}">${v}°</text>` }
+  // линии: пара серверов, цвет — худшее из двух направлений
+  const ids = Object.keys(P), lines = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++){
+    const a = ids[i], b = ids[j], ta = T.find(t => t.id === a), tb = T.find(t => t.id === b);
+    const ab = tb ? msCell(a, tb) : null, ba = ta ? msCell(b, ta) : null;
+    const dirs = [[a, b, ab], [b, a, ba]].filter(d => d[2] && d[2].cls !== 'mute');
+    if (!dirs.length) continue;
+    const worst = dirs.reduce((m, d) => MS_RANK[d[2].cls] > MS_RANK[m[2].cls] ? d : m);
+    lines.push({a, b, cls: worst[2].cls, sel: worst, tip: dirs.map(d => `${P[d[0]].s.name} → ${P[d[1]].s.name}: ${d[2].txt}`).join('\n')});
+  }
+  lines.sort((x, y) => MS_RANK[x.cls] - MS_RANK[y.cls]);
+  const ln = lines.map(l => { const A = P[l.a], B = P[l.b];
+    return `<g class="msl ${l.cls}" data-ms="${l.sel[0]}|${l.sel[1]}"><title>${esc(l.tip)}</title><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/></g>` }).join('');
+  const nodes = Object.values(P).map(p => { const s = p.s, bad = lines.some(l => l.cls === 'bad' && (l.a === s.id || l.b === s.id));
+    const tx = p.left ? p.x - 11 : p.x + 11, an = p.left ? ' text-anchor="end"' : '';
+    const nd = !inMesh(s.id);
+    return `<g class="msn${bad ? ' bad' : ''}${nd ? ' nodata' : ''}"><title>${esc([s.name, s.geo.city, s.geo.country, s.geo.isp, nd && 'в последней проверке не участвовал — был без связи'].filter(Boolean).join(' · '))}</title><circle cx="${p.x}" cy="${p.y}" r="7"/><text x="${tx}" y="${p.y + 4}"${an}>${esc(s.name)}</text>${p.inCl ? '' : `<text class="cc" x="${tx}" y="${p.y + 17}"${an}>${esc(s.geo.cc)}${s.geo.city ? ' · ' + esc(s.geo.city) : ''}</text>`}</g>` }).join('') + clusters.join('');
+  const nb = lines.filter(l => l.cls === 'bad').length, nw = lines.filter(l => l.cls === 'warn').length;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><g class="msg">${grid}</g>${ln}${nodes}</svg>
+    <div class="msleg"><span><i class="ok"></i>открывается</span><span><i class="warn"></i>частично или потери</span><span><i class="bad"></i>не открывается</span><span class="mute">${nb ? `проблемных пар: ${nb}` : 'все пары связаны'}${nw ? ` · частично: ${nw}` : ''} · место — по внешнему IP, клик по линии — порты</span></div>`;
+  $$('#ms-map [data-ms]').forEach(g => g.onclick = () => { msSel = g.dataset.ms.split('|'); msDetail(); $('#ms-det').scrollIntoView({block: 'nearest', behavior: 'smooth'}) });
 }
 function msDetail(){
   const [src, tid] = msSel, t = msData.targets.find(x => x.id === tid), sname = msData.sources.find(s => s.id === src)?.name || src;

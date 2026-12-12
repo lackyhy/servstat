@@ -3,6 +3,21 @@
 // разрывы в данных не соединяются, графики одной группы (opts.group) показывают общую линию наведения,
 // протяжка мышью по графику с opts.onZoom — выделить отрезок и приблизить его
 const chartGroups = {};
+// события сервера из хаба — вертикальные отметки на графиках: перезагрузки, сервисы, связь, блокировки, обновления
+let chartMarks = [];
+const MARK_KINDS = {reboot: 1, service: 1, link: 1, agent: 1, mesh: 1, disk: 1, cert: 1, change: 1, tunnel: 1};
+async function loadMarks(){
+  const m = location.pathname.match(/^\/s\/([^/]+)\//);
+  if (!m) return;
+  try {
+    const r = await fetch(`/api/events?id=${m[1]}&limit=3000`).then(r => r.ok ? r.json() : null);
+    if (!r) return;
+    chartMarks = (r.events || []).filter(e => MARK_KINDS[e.kind] && (e.kind === 'reboot' || e.kind === 'agent' || e.level === 'err' || e.level === 'warn' || e.level === 'ok'))
+      .map(e => ({t: e.t, level: e.level, kind: e.kind, text: e.text})).sort((a, b) => a.t - b.t);
+  } catch {}
+}
+loadMarks(); setInterval(loadMarks, 60e3);
+const markColor = m => css(m.kind === 'reboot' || m.kind === 'agent' ? '--acc' : m.level === 'err' ? '--bad' : m.level === 'warn' ? '--warn' : '--ok');
 function fSpanT(span){ return span <= 3600e3 ? fT : span <= 864e5 ? (ms => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }) : fTD }
 function chart(el, t, series, fmt, opts = {}){
   let cv = el.querySelector('canvas');
@@ -46,7 +61,14 @@ function chart(el, t, series, fmt, opts = {}){
     flush();
   }
   g.restore();
-  el._c = {t, series, fmt, X, P, w, tf, t0, t1, span};
+  const marks = opts.marks ? chartMarks.filter(m => m.t >= t0 && m.t <= t1) : [];
+  for (const m of marks){
+    const x = Math.round(X(m.t)) + .5, c = markColor(m);
+    g.strokeStyle = c; g.globalAlpha = .55; g.setLineDash([3, 3]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, P.t); g.lineTo(x, h - P.b); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    g.fillStyle = c; g.beginPath(); g.moveTo(x - 4, P.t - 6); g.lineTo(x + 4, P.t - 6); g.lineTo(x, P.t - 1); g.closePath(); g.fill();
+  }
+  el._c = {t, series, fmt, X, P, w, tf, t0, t1, span, marks};
 }
 // ближайшая точка по времени
 function nearestIdx(t, tm){ let lo = 0, hi = t.length - 1; while (lo < hi){ const m = (lo + hi) >> 1; if (t[m] < tm) lo = m + 1; else hi = m } return lo > 0 && Math.abs(t[lo - 1] - tm) < Math.abs(t[lo] - tm) ? lo - 1 : lo }
@@ -55,7 +77,9 @@ function showAt(el, tm){
   if (!c || !c.t.length || tm < c.t0 - c.span * .02 || tm > c.t1 + c.span * .02){ xh.style.display = tip.style.display = 'none'; return }
   const i = nearestIdx(c.t, tm), x = c.X(c.t[i]), r = el.getBoundingClientRect();
   xh.style.display = tip.style.display = 'block'; xh.style.left = x + 'px';
-  tip.innerHTML = `<div class="mute">${fTD(c.t[i]).slice(0, 6)}${fT(c.t[i])}</div>` + c.series.map(s => `<div><span style="color:${css(s.c)}">●</span> ${s.n}: ${c.fmt(s.v[i] || 0)}</div>`).join('');
+  const mx = c.X(tm), near = (c.marks || []).filter(m => Math.abs(c.X(m.t) - mx) < 7).slice(-4);
+  tip.innerHTML = `<div class="mute">${fTD(c.t[i]).slice(0, 6)}${fT(c.t[i])}</div>` + c.series.map(s => `<div><span style="color:${css(s.c)}">●</span> ${s.n}: ${c.fmt(s.v[i] || 0)}</div>`).join('')
+    + near.map(m => `<div class="tipmark"><span style="color:${markColor(m)}">▼</span> ${fT(m.t).slice(0, 5)} ${esc(m.text.length > 70 ? m.text.slice(0, 70) + '…' : m.text)}</div>`).join('');
   const tw = tip.offsetWidth; tip.style.left = (x + 12 + tw > r.width ? x - tw - 12 : x + 12) + 'px'; tip.style.top = '8px';
 }
 function bindHover(el){

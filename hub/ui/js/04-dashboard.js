@@ -1,16 +1,23 @@
+// ключи сортировки: по умолчанию «худшее сверху»; клик по тому же заголовку таблицы — в обратную сторону
+const SORT_KEYS = {
+  name: s => s.name.toLowerCase(),
+  alerts: s => -((s.alerts || []).length * 1000 + (s.state !== 'online') * 500),
+  cpu: s => -(s.sum?.cpu || 0), mem: s => -(s.sum?.mem || 0), disk: s => -(s.sum?.diskMax || 0),
+  net: s => -((s.sum?.rx || 0) + (s.sum?.tx || 0)),
+  la: s => -(s.sum?.load?.[0] || 0), rx: s => -(s.sum?.rx || 0), tx: s => -(s.sum?.tx || 0),
+  pub: s => -(s.sum?.public || 0), traffic: s => -(s.traffic?.used || 0),
+  ping: s => s.ping ? (s.ping.loss || 0) * -1000 + (s.ping.icmp || s.ping.tun || 0) * -1 : 1e9,
+  ssl: s => s.sum?.certDays ?? 1e9, cc: s => (s.geo?.cc || 'ZZ') + (s.geo?.city || ''),
+  up: s => s.sum?.uptime ?? 1e12, os: s => s.sum?.os || '~', ver: s => s.sum?.version || '', state: s => s.state,
+};
 // ---------- дашборд ----------
 function filtered(){
   let sv = S.fleet ? [...S.fleet.servers] : [];
   if (S.tag) sv = sv.filter(s => (s.tags || []).includes(S.tag));
   const q = S.q.toLowerCase();
   if (q) sv = sv.filter(s => [s.name, s.host, s.sum?.hostname, s.sum?.os, ...(s.sum?.ips || []).map(i => i.ip), ...(s.sum?.domains || []).map(d => d.name), ...(s.tags || [])].join(' ').toLowerCase().includes(q));
-  const k = {
-    name: s => s.name.toLowerCase(),
-    alerts: s => -((s.alerts || []).length * 1000 + (s.state !== 'online') * 500),
-    cpu: s => -(s.sum?.cpu || 0), mem: s => -(s.sum?.mem || 0), disk: s => -(s.sum?.diskMax || 0),
-    net: s => -((s.sum?.rx || 0) + (s.sum?.tx || 0)),
-  }[S.sort] || (s => s.name);
-  sv.sort((a, b) => { const x = k(a), y = k(b); return x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name) });
+  const k = SORT_KEYS[S.sort] || SORT_KEYS.name, dir = S.sortRev ? -1 : 1;
+  sv.sort((a, b) => { const x = k(a), y = k(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.name.localeCompare(b.name) });
   return sv;
 }
 
@@ -116,6 +123,7 @@ function renderTable(sv){
     return `<tr class="click" onclick="location.hash='#/s/${s.id}'">
       <td><span class="dot ${s.state}" style="display:inline-block;margin:0 8px 0 0"></span><b>${esc(s.name)}</b> ${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join(' ')}</td>
       <td><div class="ips" style="margin:0;flex-wrap:nowrap">${ipChips(s, {max: 2})}</div></td>
+      <td class="mute" title="${esc([s.geo?.city, s.geo?.country, s.geo?.isp].filter(Boolean).join(' · '))}">${s.geo ? `<b class="cc">${esc(s.geo.cc)}</b> ${esc(s.geo.city || '')}` : ''}</td>
       <td class="mute">${on ? esc(STATE[s.state]) : esc(STATE[s.state]) + (s.err ? ': ' + privIPs(s.err) : '')}</td>
       <td class="n ${x.cpu > 90 ? 'bad' : ''}">${x.cpu != null ? fPct(x.cpu) : ''}</td>
       <td class="n ${x.mem > 90 ? 'bad' : ''}">${x.mem != null ? fPct(x.mem) : ''}</td>
@@ -126,6 +134,7 @@ function renderTable(sv){
       <td class="n">${x.public ?? ''}</td>
       <td class="n">${s.traffic ? `<span class="${s.traffic.pct >= 90 ? 'bad' : s.traffic.runsOut ? 'warn' : ''}" title="за период ${fD(s.traffic.start)}–${fD(s.traffic.end)}">${fGB(s.traffic.used)}${s.traffic.limit ? ' / ' + fGB(s.traffic.limit) : ''}</span>` : ''}</td>
       <td class="n">${s.ping ? `<span class="pingl ${s.ping.loss >= 20 ? 'bad' : s.ping.loss ? 'warn' : ''}" onclick="event.stopPropagation();openPing('${s.id}')">${s.ping.fake || s.ping.icmp < 1 ? (s.ping.tun > 0 ? s.ping.tun.toFixed(0) + ' мс*' : '') : s.ping.icmp.toFixed(0) + ' мс'}${s.ping.loss ? ' · ' + s.ping.loss.toFixed(0) + '%' : ''}</span>` : ''}</td>
+      <td class="n">${x.certDays != null ? `<span class="${x.certDays < 0 ? 'bad' : x.certDays < 14 ? 'warn' : 'mute'}" title="${esc(x.certName || '')}">${x.certDays} дн.</span>` : ''}</td>
       <td class="mute">${x.uptime ? fDur(x.uptime) : ''}</td>
       <td class="mute">${esc(x.os || '')}</td>
       <td class="${s.outdated ? 'warn' : 'mute'}">${esc(x.version || '')}</td>
@@ -133,7 +142,8 @@ function renderTable(sv){
   };
   // прокрутку таблицы (вбок и вниз) не сбрасываем при обновлении; без изменений — не перерисовываем
   const prevTw = $('#list .card.tw'), sl = prevTw ? prevTw.scrollLeft : 0, st = prevTw ? prevTw.scrollTop : 0;
-  const tblHtml = `<div class="card tw"><table><thead><tr><th>Сервер</th><th>IP${eyeBtn()}</th><th>Состояние</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">Диск</th><th class="n">LA</th><th class="n">↓</th><th class="n">↑</th><th class="n">Наружу</th><th class="n">Трафик</th><th class="n">Пинг</th><th>Аптайм</th><th>ОС</th><th>Агент</th><th>Проблемы</th></tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
+  const th = (k, t, n) => `<th${n ? ' class="n"' : ''}${k ? ` data-sort="${k}" class="${n ? 'n ' : ''}srt${S.sort === k ? ' on' + (S.sortRev ? ' rev' : '') : ''}"` : ''}>${t}</th>`;
+  const tblHtml = `<div class="card tw"><table><thead><tr>${th('name', 'Сервер')}<th>IP${eyeBtn()}</th>${th('cc', 'Страна')}${th('state', 'Состояние')}${th('cpu', 'CPU', 1)}${th('mem', 'RAM', 1)}${th('disk', 'Диск', 1)}${th('la', 'LA', 1)}${th('rx', '↓', 1)}${th('tx', '↑', 1)}${th('pub', 'Наружу', 1)}${th('traffic', 'Трафик', 1)}${th('ping', 'Пинг', 1)}${th('ssl', 'SSL', 1)}${th('up', 'Аптайм')}${th('os', 'ОС')}${th('ver', 'Агент')}${th('alerts', 'Проблемы')}</tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
   if ($('#list').dataset.h === tblHtml && prevTw) return;
   $('#list').dataset.h = tblHtml;
   // контейнер с полосой прокрутки не пересоздаём — меняем только содержимое таблицы,
@@ -168,3 +178,14 @@ function drawSpark(cv, x){
   g.setLineDash([2, 3]); line(cpu, 100, css('--dim'), false); g.setLineDash([]);
   line(rx, mx, css('--in'), true); line(tx, mx, css('--out'), false);
 }
+
+// таблица: клик по заголовку — сортировка, повторный — в обратную сторону
+$('#list').addEventListener('click', e => {
+  const th = e.target.closest('th[data-sort]'); if (!th) return;
+  const k = th.dataset.sort;
+  if (S.sort === k) S.sortRev = !S.sortRev; else { S.sort = k; S.sortRev = false }
+  store.set('sort', S.sort); store.set('sortRev', S.sortRev);
+  if (![...$('#sort').options].some(o => o.value === k)) $('#sort').insertAdjacentHTML('beforeend', `<option value="${k}" hidden>по колонке «${esc(th.textContent.trim())}»</option>`);
+  $('#sort').value = k;
+  renderDash();
+});

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -243,6 +244,9 @@ func (n *Notifier) incKeyboard(inc *Incident, now time.Time) [][]tgButton {
 			row2 = append(row2, tgButton{"Действие при блокировке", "x|" + id + "|block"})
 		}
 	}
+	if inc.ignoreSpec() != "" {
+		row2 = append(row2, tgButton{"Не следить", "i|" + id})
+	}
 	if len(row2) > 0 {
 		kb = append(kb, row2)
 	}
@@ -449,6 +453,18 @@ func (n *Notifier) incAction(id, act string, minutes int) (*Incident, error) {
 		inc.Muted = 0
 		delete(n.keyMute, inc.Key)
 		inc.note(now, "заглушка снята")
+	case "ignore":
+		k := inc.ignoreSpec()
+		if k == "" {
+			return nil, fmt.Errorf("за этим нельзя перестать следить")
+		}
+		if !slices.Contains(n.set.Ignore, k) {
+			n.set.Ignore = append(n.set.Ignore, k)
+			n.saveSettings()
+		}
+		inc.State, inc.End, inc.CalmAt = "resolved", now.UnixMilli(), now.UnixMilli()
+		inc.note(now, "больше не слежу")
+		delete(n.alerts, strings.TrimPrefix(inc.Key, "alert:"))
 	default:
 		return nil, fmt.Errorf("неизвестное действие")
 	}

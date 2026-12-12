@@ -36,6 +36,7 @@ type NotifySettings struct {
 	RepeatHours float64           `json:"repeatHours"` // напоминать о неустранённой проблеме; 0 — не напоминать
 	Resolved    bool              `json:"resolved"`    // сообщать «снова в норме»
 	Rules       map[string]NRule  `json:"rules"`
+	Ignore      []string          `json:"ignore,omitempty"`   // «сервер:svc:юнит», «сервер:cert:домен» — не тревога
 	BlockCmd    map[string]string `json:"blockCmd,omitempty"` // сервер → команда «при блокировке» (кнопка в Telegram)
 }
 
@@ -146,7 +147,11 @@ func (n *Notifier) Save(s NotifySettings) error {
 		}
 	}
 	n.set = s
-	b, _ := json.MarshalIndent(s, "", " ")
+	return n.saveSettings()
+}
+
+func (n *Notifier) saveSettings() error {
+	b, _ := json.MarshalIndent(n.set, "", " ")
 	return os.WriteFile(n.path, b, 0o600)
 }
 
@@ -299,6 +304,7 @@ func (n *Notifier) Loop() {
 }
 
 type cond struct {
+	meta            map[string]string
 	key, rule, text string
 	sustain         time.Duration
 	repeat          time.Duration // 0 — по общей настройке
@@ -357,16 +363,16 @@ func (n *Notifier) check() {
 			add("disk", "disk", fmt.Sprintf("диск %s заполнен на %.0f%%", html.EscapeString(x.DiskMount), x.DiskMax), 0)
 		}
 		if r := R["service"]; r.On {
-			for _, f := range st.Failed {
+			for _, f := range st.Failed { // те, за которыми не следим, Status уже убрал
 				add("service", "svc:"+f, "упал сервис <code>"+html.EscapeString(f)+"</code>", min(r))
 			}
 		}
-		if r := R["cert"]; r.On && x.CertDays != nil && float64(*x.CertDays) < r.Value && x.CertWarn > 0 {
+		if r := R["cert"]; r.On && x.CertDays != nil && float64(*x.CertDays) < r.Value && x.CertWarn > 0 && !ignoreKey(s.ID+":cert:"+firstName(x.CertName)) {
 			t := fmt.Sprintf("SSL %s: осталось %d дн.", html.EscapeString(firstName(x.CertName)), *x.CertDays)
 			if *x.CertDays < 0 {
 				t = fmt.Sprintf("SSL %s истёк %d дн. назад", html.EscapeString(firstName(x.CertName)), -*x.CertDays)
 			}
-			conds = append(conds, cond{key: s.ID + ":cert", rule: "cert", text: name + ": " + t, repeat: 24 * time.Hour})
+			conds = append(conds, cond{key: s.ID + ":cert", rule: "cert", text: name + ": " + t, repeat: 24 * time.Hour, meta: map[string]string{"cert": firstName(x.CertName)}})
 		}
 		if r := R["traffic"]; r.On && st.Traffic != nil && st.Traffic.Limit > 0 && (st.Traffic.Pct >= r.Value || st.Traffic.RunsOut != "") {
 			t := fmt.Sprintf("трафик %.0f%% лимита (%s из %s)", st.Traffic.Pct, fBytes(st.Traffic.Used), fBytes(st.Traffic.Limit))
@@ -429,9 +435,9 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 			n.incDirty = true
 		}
 	}
-	rules := map[string]string{}
+	rules, metas := map[string]string{}, map[string]map[string]string{}
 	for _, c := range conds {
-		rules[c.key] = c.rule
+		rules[c.key], metas[c.key] = c.rule, c.meta
 	}
 	for k, a := range n.alerts {
 		if !a.Firing {
@@ -454,6 +460,8 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 		}
 		if svc, ok := strings.CutPrefix(rest, "svc:"); ok {
 			sp.meta = map[string]string{"svc": svc}
+		} else if m := metas[k]; m != nil {
+			sp.meta = m
 		}
 		specs["alert:"+k] = sp
 	}
@@ -593,4 +601,29 @@ func (n *Notifier) changesAlert(server string, items []string) {
 		b.WriteString("\n• " + html.EscapeString(t))
 	}
 	n.deliver(b.String())
+}
+
+// ignoreKey — не следить за этим («сервер:svc:юнит», «сервер:cert:домен»); подменяется при запуске хаба
+var ignoreKey = func(string) bool { return false }
+
+func (n *Notifier) ignored(key string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for _, k := range n.set.Ignore {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
+// ignoreSpec — что именно перестать отслеживать для инцидента (пусто — нельзя)
+func (inc *Incident) ignoreSpec() string {
+	switch {
+	case inc.Rule == "service" && inc.Meta["svc"] != "":
+		return inc.Server + ":svc:" + inc.Meta["svc"]
+	case inc.Rule == "cert" && inc.Meta["cert"] != "":
+		return inc.Server + ":cert:" + inc.Meta["cert"]
+	}
+	return ""
 }
