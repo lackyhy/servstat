@@ -19,6 +19,7 @@ type Job struct {
 	OK      bool     `json:"ok"`
 	Started int64    `json:"started"`
 	mu      sync.Mutex
+	tunnel  bool // обновлено через туннель — переподключать его не нужно
 }
 
 func (j *Job) Log(format string, a ...any) {
@@ -216,12 +217,19 @@ func (m *Manager) RunInstall(s Server) *Job {
 		defer n.setBusy("")
 		ok := m.install(j, s)
 		j.finish(ok)
-		n.Reconnect()
+		if !j.tunnel {
+			n.Reconnect()
+		}
 	}()
 	return j
 }
 
 func (m *Manager) install(j *Job, s Server) bool {
+	// агент уже стоит и на связи — обновляем через туннель (быстрее и не зависит от SSH)
+	if m.tunnelUpdate(j, s) {
+		j.tunnel = true
+		return true
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	ri, ok := probe(ctx, j, s)
