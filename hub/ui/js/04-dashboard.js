@@ -64,7 +64,7 @@ function card(s){
   return `<div class="${cls}">
     <div class="hd"><span class="dot ${s.state}" title="${esc(STATE[s.state])}"></span>
       <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}${eyeBtn()}</div>` : ''}${s.sum?.domains?.length ? `<div class="ips">${domChips(s, 4)}</div>` : ''}</div>
-      <div class="tags">${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join('')}</div>
+      <div class="tags">${s.via ? `<span class="tag warn" title="прямое SSH-подключение не проходит — туннель идёт через сервер ${esc(s.via)}">через ${esc(s.via)}</span>` : ''}${(s.tags || []).map(t => `<span class="tag acc">${esc(t)}</span>`).join('')}</div>
       <button class="btn sm ghost" onclick="toggleMenu(event,'${s.id}')" title="действия">⋯</button>
     </div>
     <div class="menu" id="mn-${s.id}">${menuItems(s)}</div>

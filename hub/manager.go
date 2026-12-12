@@ -244,6 +244,7 @@ type Node struct {
 	lastDiag   time.Time // когда была последняя (авто-диагностика не чаще раза в 10 мин)
 	wasOK      bool      // для записи в лог перехода «пропал / снова на связи»
 	sshAuthed  bool      // ssh туннеля прошёл вход (строка «Authenticated to …»)
+	via        string    // туннель идёт через другой сервер (ProxyJump), имя сервера
 	pings      []PingPt
 	pingIP     string
 	backupBusy bool
@@ -461,7 +462,23 @@ func (n *Node) ensureTunnel(s Server) {
 		s.LocalPort = n.m.store.ReassignPort(s.ID)
 	}
 	args := append(sshBaseArgs(s), "-N", "-o", "ExitOnForwardFailure=yes",
-		"-L", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", s.LocalPort, s.AgentPort), "--", s.Host)
+		"-L", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", s.LocalPort, s.AgentPort))
+	// запасной путь: прямое подключение не прошло 3 раза подряд — каждая вторая попытка через другой свой сервер
+	n.mu.Lock()
+	fails := n.fails
+	n.mu.Unlock()
+	via := ""
+	if fails >= 3 && fails%2 == 1 {
+		if j, ok := n.m.jumpFor(s.ID); ok {
+			args = append(args, "-J", jumpSpec(j))
+			via = j.Name
+			n.clog.addf(lvlWarn, "tunnel", "прямое подключение не проходит (%d раз) — пробую через сервер %s", fails, j.Name)
+		}
+	}
+	n.mu.Lock()
+	n.via = via
+	n.mu.Unlock()
+	args = append(args, "--", s.Host)
 	args = append([]string{"-o", "LogLevel=VERBOSE"}, args...)
 	cmd := exec.Command("ssh", args...)
 	pipe, perr := cmd.StderrPipe()
@@ -719,6 +736,7 @@ type Status struct {
 	Busy     string      `json:"busy,omitempty"`
 	Diag     bool        `json:"diag,omitempty"`
 	Traffic  *TrafficSum `json:"traffic,omitempty"`
+	Via      string      `json:"via,omitempty"` // туннель через другой сервер
 	Ping     *PingSum    `json:"ping,omitempty"`
 }
 
@@ -750,6 +768,9 @@ func (n *Node) Status(s Server, agentVer string) Status {
 		st.State = "connecting"
 	}
 	st.Stale = n.sum != nil && !fresh
+	if n.cmd != nil && n.via != "" {
+		st.Via = n.via
+	}
 	st.Ping = n.pingSum()
 	if n.sum != nil {
 		st.Traffic = trafficSummary(s, n.sum.Usage, time.Now())
@@ -848,4 +869,39 @@ func (s *Summary) Has(c string) bool {
 		}
 	}
 	return false
+}
+
+// jumpFor — свой сервер на связи, через который можно пробросить туннель к недоступному напрямую
+// (лучший по времени ответа туннеля).
+func (m *Manager) jumpFor(id string) (Server, bool) {
+	var best Server
+	bestRTT := -1.0
+	for _, s := range m.store.List() {
+		if s.ID == id || s.Disabled {
+			continue
+		}
+		n := m.node(s.ID)
+		if n == nil {
+			continue
+		}
+		n.mu.Lock()
+		ok := n.cmd != nil && n.via == "" && !n.lastOK.IsZero() && time.Since(n.lastOK) < 15*time.Second
+		rtt := 9999.0
+		if ps := n.pingSum(); ps != nil && ps.Tun > 0 {
+			rtt = ps.Tun
+		}
+		n.mu.Unlock()
+		if ok && (bestRTT < 0 || rtt < bestRTT) {
+			best, bestRTT = s, rtt
+		}
+	}
+	return best, bestRTT >= 0
+}
+
+// jumpSpec — адрес для ssh -J: [user@]host[:port] (алиас из ~/.ssh/config тоже подходит).
+func jumpSpec(s Server) string {
+	if s.Port > 0 {
+		return s.Host + ":" + strconv.Itoa(s.Port)
+	}
+	return s.Host
 }
