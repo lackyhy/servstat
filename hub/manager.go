@@ -442,7 +442,12 @@ func (n *Node) step() {
 }
 
 func sshBaseArgs(s Server) []string {
-	a := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"}
+	var a []string
+	if !hasPass(s.ID) { // с паролем ssh должен спросить его у askpass (secrets.go); у ssh побеждает первое значение опции
+		a = append(a, "-o", "BatchMode=yes")
+	}
+	a = append(a, sshAuthArgs(s.ID)...)
+	a = append(a, "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
 	if s.Port > 0 {
 		a = append(a, "-p", strconv.Itoa(s.Port))
 	}
@@ -486,6 +491,7 @@ func (n *Node) ensureTunnel(s Server) {
 	args = append(args, "--", s.Host)
 	args = append([]string{"-o", "LogLevel=VERBOSE"}, args...)
 	cmd := exec.Command("ssh", args...)
+	sshPrep(cmd, s.ID)
 	pipe, perr := cmd.StderrPipe()
 	detach(cmd)
 	n.mu.Lock()
@@ -741,14 +747,16 @@ type Status struct {
 	Busy     string      `json:"busy,omitempty"`
 	Diag     bool        `json:"diag,omitempty"`
 	Traffic  *TrafficSum `json:"traffic,omitempty"`
-	Via      string      `json:"via,omitempty"` // туннель через другой сервер
+	Via      string      `json:"via,omitempty"`     // туннель через другой сервер
+	HasKey   bool        `json:"hasKey,omitempty"`  // свой приватный ключ в хабе
+	HasPass  bool        `json:"hasPass,omitempty"` // сохранён пароль SSH
 	Ping     *PingSum    `json:"ping,omitempty"`
 }
 
 func (n *Node) Status(s Server, agentVer string) Status {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: n.failedSvcs, Busy: n.busy, Diag: n.diag}
+	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: n.failedSvcs, Busy: n.busy, Diag: n.diag, HasKey: hasKey(s.ID), HasPass: hasPass(s.ID)}
 	if !n.lastOK.IsZero() {
 		st.LastOK = n.lastOK.UnixMilli()
 	}
@@ -851,6 +859,7 @@ func sshRun(ctx context.Context, s Server, remote string, stdin []byte) (string,
 	args := append(sshBaseArgs(s), sshMuxArgs()...)
 	args = append(args, "--", s.Host, remote)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
+	sshPrep(cmd, s.ID)
 	detach(cmd)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out

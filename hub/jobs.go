@@ -305,6 +305,7 @@ func (m *Manager) RunUninstall(s Server, thenRemove bool) *Job {
 		n.setBusy("")
 		if thenRemove && ok {
 			m.store.Remove(s.ID)
+			dropSecrets(s.ID)
 			m.drop(s.ID)
 			j.Log("✓ сервер убран из списка")
 		} else {

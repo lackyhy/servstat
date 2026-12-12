@@ -193,6 +193,7 @@ echo "df /: $(df -h / 2>/dev/null | awk 'NR==2{print $5" занято, своб�
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ssh", args...)
+	sshPrep(cmd, s.ID)
 	detach(cmd)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out

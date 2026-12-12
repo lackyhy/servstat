@@ -279,6 +279,34 @@ type serverReq struct {
 	TrafficResetDay *int     `json:"trafficResetDay"`
 	TrafficMode     *string  `json:"trafficMode"`
 	Install         bool     `json:"install"`
+	// доступ (secrets.go): nil — не менять, "" — удалить
+	Password   *string `json:"password"`
+	PrivateKey *string `json:"privateKey"`
+	PublicKey  string  `json:"publicKey"` // поставить на сервер в authorized_keys
+	GenKey     bool    `json:"genKey"`    // создать пару ключей и поставить публичный на сервер
+}
+
+// applyAuth — сохранить ключ/пароль и, если просили, поставить публичный ключ на сервер.
+// Возвращает текст для пользователя (что сделано с ключом) и ошибку, если что-то не удалось.
+func (q *serverReq) applyAuth(s Server) (string, error) {
+	if err := saveSecrets(s.ID, q.PrivateKey, q.Password); err != nil {
+		return "", err
+	}
+	pub := strings.TrimSpace(q.PublicKey)
+	if q.GenKey {
+		p, err := genKey(s.ID)
+		if err != nil {
+			return "", err
+		}
+		pub = p
+	}
+	if pub == "" {
+		return "", nil
+	}
+	if err := installPubKey(s, pub); err != nil {
+		return "", err
+	}
+	return "публичный ключ добавлен на сервер", nil
 }
 
 func (q *serverReq) apply(s *Server) {
@@ -325,6 +353,11 @@ func (a *API) add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := map[string]any{"server": s}
+	if note, err := q.applyAuth(s); err != nil {
+		res["authErr"] = err.Error()
+	} else if note != "" {
+		res["authNote"] = note
+	}
 	if q.Install {
 		res["job"] = a.m.RunInstall(s).ID
 	} else {
@@ -349,10 +382,18 @@ func (a *API) edit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	if n := a.m.node(s.ID); n != nil && (s.Host != old.Host || s.Port != old.Port || s.AgentPort != old.AgentPort || s.Disabled != old.Disabled) {
+	authChanged := q.Password != nil || q.PrivateKey != nil || q.GenKey
+	note, aerr := q.applyAuth(s)
+	if n := a.m.node(s.ID); n != nil && (authChanged || s.Host != old.Host || s.Port != old.Port || s.AgentPort != old.AgentPort || s.Disabled != old.Disabled) {
 		n.Reconnect()
 	}
-	writeJSON(w, s)
+	res := map[string]any{"server": s}
+	if aerr != nil {
+		res["authErr"] = aerr.Error()
+	} else if note != "" {
+		res["authNote"] = note
+	}
+	writeJSON(w, res)
 }
 
 func (a *API) remove(w http.ResponseWriter, r *http.Request) {
@@ -367,6 +408,7 @@ func (a *API) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	a.m.store.Remove(s.ID)
 	a.m.drop(s.ID)
+	dropSecrets(s.ID)
 	writeJSON(w, map[string]any{"ok": true})
 }
 

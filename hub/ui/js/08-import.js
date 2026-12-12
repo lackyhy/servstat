@@ -91,10 +91,17 @@ $('#ed-save').onclick = async () => {
   const inst = $('#ed-inst').checked;
   try {
     let id = editId, job;
-    if (editId){ await send('PATCH', `/api/servers/${editId}`, body); if (inst) job = (await send('POST', `/api/servers/${editId}/install`)).job }
-    else { const r = await send('POST', '/api/servers', {...body, install: inst}); id = r.server.id; job = r.job }
+    Object.assign(body, authBody());
+    const authing = body.genKey || body.publicKey;
+    if (authing) { $('#ed-save').disabled = true; $('#ed-save').textContent = 'добавляю ключ на сервер…' }
+    let r;
+    try {
+      if (editId){ r = await send('PATCH', `/api/servers/${editId}`, body); if (inst) job = (await send('POST', `/api/servers/${editId}/install`)).job }
+      else { r = await send('POST', '/api/servers', {...body, install: inst}); id = r.server.id; job = r.job }
+    } finally { $('#ed-save').disabled = false; $('#ed-save').textContent = editId ? 'Сохранить' : 'Добавить' }
     closeModals();
-    if (job) showJob(job, `Установка агента: ${body.name || body.host}`); else toast('сохранено');
+    if (r?.authErr) toast('сервер сохранён, но ' + r.authErr, true);
+    if (job) showJob(job, `Установка агента: ${body.name || body.host}`); else if (!r?.authErr) toast(r?.authNote ? 'сохранено · ' + r.authNote : 'сохранено');
     load();
   } catch (e) { toast(e.message, true) }
 };
