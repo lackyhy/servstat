@@ -627,6 +627,11 @@ details.auth[open]>summary::before{content:"▾ "}
 .msmap .mscl{fill:var(--dim);font:11px var(--mono)}
 .msn.nodata circle{fill:var(--dim)}
 .msn.nodata text{fill:var(--mute)}
+.msn{cursor:pointer}
+.msn.hion circle{stroke:var(--text);stroke-width:3}
+.msmap svg.hiing .msl:not(.hi){opacity:.12}
+.msmap svg.hiing .msl.hi line:not(.hit){opacity:1;stroke-width:3.5}
+.msmap svg.hiing .msn.far{opacity:.35}
 
 /* история скорости пары */
 .sphist{display:flex;gap:3px;align-items:flex-end;height:70px;padding:6px 0}

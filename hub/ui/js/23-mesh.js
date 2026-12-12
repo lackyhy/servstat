@@ -119,15 +119,17 @@ function msMap(){
   }
   lines.sort((x, y) => MS_RANK[x.cls] - MS_RANK[y.cls]);
   const ln = lines.map(l => { const A = P[l.a], B = P[l.b];
-    return `<g class="msl ${l.cls}" data-ms="${l.sel[0]}|${l.sel[1]}"><title>${esc(l.tip)}</title><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/></g>` }).join('');
+    return `<g class="msl ${l.cls}" data-ms="${l.sel[0]}|${l.sel[1]}" data-pr="${l.a}|${l.b}"><title>${esc(l.tip)}</title><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/></g>` }).join('');
   const nodes = Object.values(P).map(p => { const s = p.s, bad = lines.some(l => l.cls === 'bad' && (l.a === s.id || l.b === s.id));
     const tx = p.left ? p.x - 11 : p.x + 11, an = p.left ? ' text-anchor="end"' : '';
     const nd = !inMesh(s.id);
-    return `<g class="msn${bad ? ' bad' : ''}${nd ? ' nodata' : ''}"><title>${esc([s.name, s.geo.city, s.geo.country, s.geo.isp, nd && 'в последней проверке не участвовал — был без связи'].filter(Boolean).join(' · '))}</title><circle cx="${p.x}" cy="${p.y}" r="7"/><text x="${tx}" y="${p.y + 4}"${an}>${esc(s.name)}</text>${p.inCl ? '' : `<text class="cc" x="${tx}" y="${p.y + 17}"${an}>${esc(s.geo.cc)}${s.geo.city ? ' · ' + esc(s.geo.city) : ''}</text>`}</g>` }).join('') + clusters.join('');
+    return `<g class="msn${bad ? ' bad' : ''}${nd ? ' nodata' : ''}" data-node="${esc(s.id)}"><title>${esc([s.name, s.geo.city, s.geo.country, s.geo.isp, nd && 'в последней проверке не участвовал — был без связи'].filter(Boolean).join(' · '))}</title><circle cx="${p.x}" cy="${p.y}" r="7"/><text x="${tx}" y="${p.y + 4}"${an}>${esc(s.name)}</text>${p.inCl ? '' : `<text class="cc" x="${tx}" y="${p.y + 17}"${an}>${esc(s.geo.cc)}${s.geo.city ? ' · ' + esc(s.geo.city) : ''}</text>`}</g>` }).join('') + clusters.join('');
   const nb = lines.filter(l => l.cls === 'bad').length, nw = lines.filter(l => l.cls === 'warn').length;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><g class="msg">${grid}</g>${ln}${nodes}</svg>
-    <div class="msleg"><span><i class="ok"></i>открывается</span><span><i class="warn"></i>частично или потери</span><span><i class="bad"></i>не открывается</span><span class="mute">${nb ? `проблемных пар: ${nb}` : 'все пары связаны'}${nw ? ` · частично: ${nw}` : ''} · место — по внешнему IP, клик по линии — порты</span></div>`;
+    <div class="msleg"><span><i class="ok"></i>открывается</span><span><i class="warn"></i>частично или потери</span><span><i class="bad"></i>не открывается</span><span class="mute">${nb ? `проблемных пар: ${nb}` : 'все пары связаны'}${nw ? ` · частично: ${nw}` : ''} · место — по внешнему IP, клик по серверу — его линии, по линии — порты</span></div>`;
   $$('#ms-map [data-ms]').forEach(g => g.onclick = () => { msSel = g.dataset.ms.split('|'); msDetail(); $('#ms-det').scrollIntoView({block: 'nearest', behavior: 'smooth'}) });
+  $$('#ms-map [data-node]').forEach(g => g.onclick = () => { msHi = msHi === g.dataset.node ? null : g.dataset.node; msHiApply() });
+  msHiApply();
 }
 function msDetail(){
   const [src, tid] = msSel, t = msData.targets.find(x => x.id === tid), sname = msData.sources.find(s => s.id === src)?.name || src;
@@ -313,6 +315,13 @@ function msHiApply(){
     td.classList.toggle('hi', !!msHi && (a === msHi || b === msHi));
   });
   $$('#m-mesh .mtbl').forEach(t => t.classList.toggle('hiing', !!msHi));
+  // карта: линии выбранного сервера ярче и поверх остальных, его соседи — обычным цветом, прочее приглушено
+  const svg = $('#ms-map svg'); if (!svg) return;
+  const near = new Set(msHi ? [msHi] : []);
+  $$('#ms-map [data-pr]').forEach(g => { const [a, b] = g.dataset.pr.split('|'), on = !!msHi && (a === msHi || b === msHi);
+    g.classList.toggle('hi', on); if (on){ near.add(a); near.add(b); svg.insertBefore(g, svg.querySelector('.msn')) } });
+  $$('#ms-map [data-node]').forEach(g => { g.classList.toggle('hion', g.dataset.node === msHi); g.classList.toggle('far', !!msHi && !near.has(g.dataset.node)) });
+  svg.classList.toggle('hiing', !!msHi);
 }
 $('#m-mesh').addEventListener('click', e => {
   const h = e.target.closest('.mtbl [data-hi]'); if (!h) return;
