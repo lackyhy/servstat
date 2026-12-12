@@ -283,6 +283,9 @@ func (m *Manager) Start() {
 	ignoreKey = m.notify.ignored
 	m.geo = newGeoStore(filepath.Dir(m.pidFile))
 	go m.geoLoop()
+	speeds = newSpeedStore(filepath.Dir(m.pidFile))
+	go m.speedLoop()
+	go m.sentinelLoop()
 	go m.notify.Loop()
 	loadHubSettings(filepath.Dir(m.pidFile))
 	go m.backupLoop()

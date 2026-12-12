@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -171,6 +172,9 @@ func diffSnap(a, b *Snap) []change {
 	}
 	for _, k := range sortedKeys(b.Ports) {
 		v := b.Ports[k]
+		if agentTmpPort(k, v) {
+			continue
+		}
 		ov, ok := a.Ports[k]
 		pub := strings.HasSuffix(v, "наружу")
 		switch {
@@ -182,7 +186,7 @@ func diffSnap(a, b *Snap) []change {
 		}
 	}
 	for _, k := range sortedKeys(a.Ports) {
-		if _, ok := b.Ports[k]; !ok && !moved[k] {
+		if _, ok := b.Ports[k]; !ok && !moved[k] && !agentTmpPort(k, a.Ports[k]) {
 			add("port", "info", "закрыт порт "+k+" ("+a.Ports[k]+")", false)
 		}
 	}
@@ -276,4 +280,11 @@ func someOf(l []string, n int) string {
 		return strings.Join(l, ", ")
 	}
 	return fmt.Sprintf("%d: %s и ещё %d", len(l), strings.Join(l[:n], ", "), len(l)-n)
+}
+
+// agentTmpPort — временный порт самого агента (приёмник замера скорости живёт до 40 секунд)
+func agentTmpPort(k, v string) bool {
+	_, ps, _ := strings.Cut(k, "/")
+	n, _ := strconv.Atoi(ps)
+	return n >= 32768 && strings.HasPrefix(v, "srvagent")
 }

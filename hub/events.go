@@ -52,6 +52,7 @@ func (es *eventStore) load(id string) []Event {
 			}
 		}
 		f.Close()
+		sort.SliceStable(l, func(i, j int) bool { return l[i].T < l[j].T }) // события сторожа дописаны задним числом
 		if len(l) > eventsKeep {
 			l = l[len(l)-eventsKeep:]
 		}
@@ -61,10 +62,18 @@ func (es *eventStore) load(id string) []Event {
 }
 
 func (es *eventStore) add(id, kind, level, text string) {
-	e := Event{T: time.Now().UnixMilli(), Kind: kind, Level: level, Text: text}
+	es.addAt(id, time.Now().UnixMilli(), kind, level, text)
+}
+
+// addAt — событие задним числом (лента остаётся упорядоченной по времени)
+func (es *eventStore) addAt(id string, t int64, kind, level, text string) {
+	e := Event{T: t, Kind: kind, Level: level, Text: text}
 	es.mu.Lock()
 	defer es.mu.Unlock()
 	l := append(es.load(id), e)
+	if n := len(l); n > 1 && l[n-2].T > t {
+		sort.SliceStable(l, func(i, j int) bool { return l[i].T < l[j].T })
+	}
 	if len(l) > eventsKeep {
 		l = l[len(l)-eventsKeep:]
 	}

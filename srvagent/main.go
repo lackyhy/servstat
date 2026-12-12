@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const version = "1.0.16"
+const version = "1.0.20"
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9300", "адрес веб-интерфейса (держите на 127.0.0.1 и ходите через SSH-туннель)")
@@ -42,6 +42,7 @@ func main() {
 	sys := NewSysMon()
 	go sys.Run()
 	go hist.SaveLoop()
+	sentinelInit()
 	go func() { // сохранить историю при остановке (обновление агента, перезагрузка)
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, syscall.SIGTERM, syscall.SIGINT)

@@ -49,6 +49,9 @@ func TakeSnapshot(socks *SockSnap) Snapshot {
 			if !k.Public && k.LPort >= 32768 { // локальные слушатели на случайных портах — шум
 				continue
 			}
+			if strings.HasPrefix(k.Proc, "srvagent") && speedPort(k.LPort) { // временный приёмник замера скорости
+				continue
+			}
 			proto := strings.TrimSuffix(k.Proto, "6")
 			key := proto + "/" + strconv.Itoa(k.LPort)
 			where := "локально"

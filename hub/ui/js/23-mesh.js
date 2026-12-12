@@ -1,9 +1,11 @@
 // ---------- матрица связности ----------
 let msData = null, msSel = null, msT = null;
+const MS_WHY = {timeout: 'нет ответа — пакеты отбрасываются', refused: 'отклонено (RST)', reset: 'соединение сброшено', unreachable: 'адрес недоступен', 'tls-cut': 'TCP открывается, TLS обрывается — похоже на DPI'};
 async function openMesh(){
   S.menuOpen = null; $$('.menu.on').forEach(m => m.classList.remove('on'));
   $('#m-mesh').classList.add('on'); msSel = null; $('#ms-det').innerHTML = '';
   msLoad();
+  if (msView === 'speed') spLoad();
 }
 async function msLoad(){
   clearTimeout(msT);
@@ -15,31 +17,46 @@ function msCell(src, t){
   if (src === t.id) return null;
   const pm = msData.cells?.[src] || {};
   let ok = 0, tot = 0, ms = 0, loss = 0;
+  const byIP = {}; // адрес → [открыто, всего]
   for (const p of t.ports){
-    const c = pm[p.host + ':' + p.port]; if (!c) continue;
-    if (src !== 'hub' && msData.restricted?.[p.host + ':' + p.port]) continue;
-    tot++; if (c.ms > 0){ ok++; ms += c.ms; loss = Math.max(loss, c.loss || 0) }
+    const c = pm[msKey(p)]; if (!c) continue;
+    if (src !== 'hub' && msData.restricted?.[msKey(p)]) continue;
+    const h = byIP[p.host] ??= [0, 0]; h[1]++;
+    tot++; if (c.ms > 0){ ok++; h[0]++; ms += c.ms; loss = Math.max(loss, c.loss || 0) }
   }
   if (!tot) return {txt: '—', cls: 'mute'};
-  if (!ok) return {txt: '✗', cls: 'bad', tip: 'не открывается ни один порт'};
+  const ips = Object.keys(byIP), deadIPs = ips.filter(h => !byIP[h][0]);
+  const ipName = h => (h.includes(':') ? 'IPv6 ' : '') + 'адрес ' + (ips.indexOf(h) + 1);
+  if (!ok) return {txt: '✗', cls: 'bad', tip: ips.length > 1 ? `не открывается ни один порт ни на одном из ${ips.length} адресов сервера` : 'не открывается ни один порт'};
   const avg = ms / ok;
-  const txt = (ok < tot ? `${ok}/${tot} · ` : '') + (avg < 10 ? avg.toFixed(1) : avg.toFixed(0)) + ' мс' + (loss >= 5 ? ` · ${loss.toFixed(0)}%` : '');
-  return {txt, cls: ok < tot || loss >= 5 ? 'warn' : 'ok', tip: `открывается ${ok} из ${tot} портов, потери за сутки у открытых портов до ${loss.toFixed(0)}%`};
+  // часть адресов сервера с этого источника закрыта целиком, а через другие открывается — похоже, забанен адрес
+  const banned = deadIPs.filter(h => msIPOkElsewhere(h, src)), unused = deadIPs.filter(h => !banned.includes(h));
+  const ban4 = banned.filter(h => !h.includes(':')), no6 = banned.filter(h => h.includes(':'));
+  const ipBan = banned.length && deadIPs.length < ips.length;
+  const okT = tot - unused.reduce((a, h) => a + byIP[h][1], 0); // порты на адресах, закрытых для всех, не считаем
+  const txt = (ipBan ? `${ips.length - deadIPs.length}/${ips.length} IP · ` : ok < okT ? `${ok}/${okT} · ` : '') + (avg < 10 ? avg.toFixed(1) : avg.toFixed(0)) + ' мс' + (loss >= 5 ? ` · ${loss.toFixed(0)}%` : '');
+  const tip = ipBan
+    ? [ban4.length ? `${ban4.map(ipName).join(', ')} из ${ips.length} не открывается отсюда, а с других серверов открывается — похоже, этот адрес забанен для этого источника` : '',
+       no6.length ? `по IPv6 отсюда не открывается, с других серверов открывается — не работает маршрут IPv6 между ними (у хостеров бывает часто) или IPv6 закрыт` : ''].filter(Boolean).join('; ') + '. Подробнее — клик'
+    : `открывается ${ok} из ${tot} портов${ips.length > 1 ? ` на ${ips.length} адресах` : ''}, потери за сутки у открытых портов до ${loss.toFixed(0)}%`;
+  return {txt, cls: ok < okT || loss >= 5 ? 'warn' : 'ok', tip: tip + (unused.length ? ` · ${unused.map(ipName).join(', ')} не открывается ни с одного сервера — не используется или закрыт` : '')};
 }
 function msDraw(){
   const d = msData;
   if (!d.t){ $('#ms-sum').textContent = ''; $('#ms-tbl').innerHTML = `<div class="empty">${d.running ? 'идёт первая проверка…' : 'проверок ещё не было — первая через 3 минуты после запуска хаба, или нажмите «Проверить сейчас»'}</div>`; return }
   const T = d.targets || [];
   let bad = 0, warn = 0;
-  const rows = d.sources.map(s => `<tr><td class="msrc">${esc(s.name)}</td>${T.map(t => {
+  const srcName = s => s.id === 'hub' && d.hubTun ? 'этот компьютер · через его VPN' : s.name;
+  const rows = d.sources.map(s => `<tr><td class="msrc" data-hi="${s.id}" ${s.id === 'hub' && d.hubTun ? 'title="на этом компьютере включён VPN-клиент: подключения принимает он, поэтому строка показывает путь через ваш VPN, а не прямую связность"' : ''}>${esc(srcName(s))}</td>${T.map(t => {
     const c = msCell(s.id, t); if (!c) return '<td class="mself"></td>';
     if (c.cls === 'bad') bad++; if (c.cls === 'warn') warn++;
     return `<td class="mcell ${c.cls}${msSel && msSel[0] === s.id && msSel[1] === t.id ? ' sel' : ''}" data-ms="${s.id}|${t.id}" title="${esc(c.tip || '')}">${c.txt}</td>`;
   }).join('')}</tr>`).join('');
-  $('#ms-tbl').innerHTML = `<table class="mtbl"><thead><tr><th>откуда \\ куда</th>${T.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
-  $('#ms-sum').innerHTML = `проверено ${fAgo(d.t)}${d.running ? ' · идёт проверка…' : ''} · недоступно ${bad} · частично ${warn}`;
+  $('#ms-tbl').innerHTML = `<table class="mtbl"><thead><tr><th>откуда \\ куда</th>${T.map(t => `<th data-hi="${t.id}">${esc(t.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+  if (msView !== 'speed') $('#ms-sum').innerHTML = `проверено ${fAgo(d.t)}${d.running ? ' · идёт проверка…' : ''} · недоступно ${bad} · частично ${warn}`;
   $$('[data-ms]').forEach(td => td.onclick = () => { msSel = td.dataset.ms.split('|'); msDraw(); msDetail() });
-  if (msSel) msDetail();
+  if (msSel && msView !== 'speed') msDetail();
+  msHiApply();
   msMap();
 }
 
@@ -49,7 +66,11 @@ function msViewSet(v){
   msView = v; store.set('ms.view', v);
   $$('#ms-view button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('#ms-tbl').style.display = v === 'tbl' ? '' : 'none'; $('#ms-map').style.display = v === 'map' ? '' : 'none';
+  $('#ms-speed').style.display = v === 'speed' ? '' : 'none'; $('#ms-run').style.display = v === 'speed' ? 'none' : ''; $('#sp-run').style.display = v === 'speed' ? '' : 'none';
   if (v === 'map') msMap();
+  $('#ms-det').innerHTML = '';
+  if (!$('#m-mesh').classList.contains('on')) return;
+  if (v === 'speed') spLoad(); else if (msData) msDraw();
 }
 $('#ms-view').onclick = e => { const b = e.target.closest('button'); if (b) msViewSet(b.dataset.v) };
 msViewSet(msView);
@@ -110,11 +131,20 @@ function msDetail(){
   const [src, tid] = msSel, t = msData.targets.find(x => x.id === tid), sname = msData.sources.find(s => s.id === src)?.name || src;
   if (!t){ $('#ms-det').innerHTML = ''; return }
   const pm = msData.cells?.[src] || {};
-  $('#ms-det').innerHTML = `<div class="sec">${esc(sname)} → ${esc(t.name)}</div><table class="mtbl det"><thead><tr><th>адрес</th><th>порт</th><th>что слушает</th><th>сейчас</th><th>потери за сутки</th></tr></thead><tbody>${t.ports.map(p => {
-    const c = pm[p.host + ':' + p.port];
-    const rst = msData.restricted?.[p.host + ':' + p.port];
-    const now = !c ? '<span class="mute">—</span>' : c.ms > 0 ? `<span class="ok">${c.ms.toFixed(c.ms < 10 ? 1 : 0)} мс</span>` : rst ? `<span class="mute" title="ни с одного сервера не открывался, с хаба открывается — файрвол пускает только отдельные адреса">закрыт для серверов (файрвол)</span>` : `<span class="bad">${esc(c.err || 'нет')}</span>`;
-    return `<tr><td>${priv(p.host)}</td><td>${p.port}</td><td>${esc(p.label)}</td><td>${now}</td><td>${c ? `<span class="${c.loss >= 20 ? 'bad' : c.loss >= 5 ? 'warn' : ''}">${c.loss.toFixed(0)}%</span> <span class="mute">из ${c.n}</span>` : ''}</td></tr>`;
+  // по адресам сервера: сколько портов открывается через каждый
+  const byIP = {};
+  for (const p of t.ports){ const c = pm[msKey(p)]; if (!c) continue; const h = byIP[p.host] ??= [0, 0]; h[1]++; if (c.ms > 0) h[0]++ }
+  const ips = Object.keys(byIP), anyOk = ips.some(h => byIP[h][0]);
+  const ipLine = ips.length > 1 ? `<div class="ms-ips">${ips.map(h => {
+    const [o, n] = byIP[h], cls = !o ? 'bad' : o < n ? 'warn' : 'ok';
+    const why = o ? `открывается ${o} из ${n}` : !msIPOkElsewhere(h, src) ? 'не открывается ни с одного сервера — адрес не используется или закрыт' : h.includes(':') ? 'по IPv6 отсюда не открывается, с других серверов открывается — не работает маршрут IPv6 между ними или IPv6 закрыт' : anyOk ? 'отсюда не открывается ни один порт, с других серверов открывается — похоже, адрес забанен' : 'не открывается';
+    return `<span class="${!o && !msIPOkElsewhere(h, src) ? 'mute' : cls}">${priv(h)}${h.includes(':') ? ' <span class="tag">IPv6</span>' : ''} — ${why}</span>`;
+  }).join('')}</div>` : '';
+  $('#ms-det').innerHTML = `<div class="sec">${esc(sname)} → ${esc(t.name)}</div>${ipLine}<table class="mtbl det"><thead><tr><th>адрес</th><th>порт</th><th>что слушает</th><th>сейчас</th><th>потери за сутки</th></tr></thead><tbody>${t.ports.map(p => {
+    const c = pm[msKey(p)];
+    const rst = msData.restricted?.[msKey(p)];
+    const now = !c ? '<span class="mute">—</span>' : c.ms > 0 ? `<span class="ok">${c.ms.toFixed(c.ms < 10 ? 1 : 0)} мс</span>` : rst ? `<span class="mute" title="ни с одного сервера не открывался, с хаба открывается — файрвол пускает только отдельные адреса">закрыт для серверов (файрвол)</span>` : `<span class="bad">${esc(MS_WHY[c.err] || c.err || 'нет')}</span>`;
+    return `<tr><td>${priv(p.host)}</td><td>${p.port}</td><td>${esc(p.label)}${msData.tls?.[msKey(p)] ? ' <span class="tag">TLS</span>' : ''}</td><td>${now}</td><td>${c ? `<span class="${c.loss >= 20 ? 'bad' : c.loss >= 5 ? 'warn' : ''}">${c.loss.toFixed(0)}%</span> <span class="mute">из ${c.n}</span>` : ''}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
 $('#meshBtn').onclick = () => openMesh();
@@ -185,7 +215,7 @@ function msCSVPorts(){
     if (s.id === t.id) continue;
     const pm = msData.cells?.[s.id] || {};
     for (const p of t.ports){
-      const c = pm[p.host + ':' + p.port], rst = msData.restricted?.[p.host + ':' + p.port];
+      const c = pm[msKey(p)], rst = msData.restricted?.[msKey(p)];
       const st = !c ? 'нет данных' : c.ms > 0 ? 'открыт' : rst && s.id !== 'hub' ? 'закрыт файрволом для серверов' : (c.err || 'не открывается');
       rows.push([s.name, t.name, msHost(p.host), p.port, p.label, c && c.ms > 0 ? c.ms.toFixed(1).replace('.', ',') : '', st, c ? c.loss.toFixed(0) : '', c ? c.n : '']);
     }
@@ -219,3 +249,82 @@ $('#m-mesh').addEventListener('click', async e => {
     if (x === 'csvp') await shareFile(msName('csv').replace('vpn-', 'vpn-ports-'), msCSVPorts());
   } catch (err) { toast(err.message, true) }
 });
+
+// ---------- скорость между серверами ----------
+let spData = null, spT = null, spSel = null;
+async function spLoad(){
+  clearTimeout(spT);
+  if (!$('#m-mesh').classList.contains('on') || msView !== 'speed') return;
+  try { spData = await api('/api/speed'); spDraw() } catch (e) { $('#ms-speed').innerHTML = `<div class="bad">${esc(e.message)}</div>` }
+  spT = setTimeout(spLoad, spData?.running ? 3000 : 30000);
+}
+const spFmt = v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(0) : v.toFixed(1);
+function spCell(r){
+  if (!r) return {txt: '—', cls: 'mute'};
+  if (r.stallAt) return {txt: `замирает · ${fB(r.stallAt)}`, cls: 'bad', tip: `поток замер после ${fB(r.stallAt)} — так провайдеры режут соединения с зарубежными хостингами`};
+  if (r.err) return {txt: '✗', cls: 'bad', tip: r.err};
+  return {txt: spFmt(r.mbps) + ' Мбит/с', cls: r.mbps < 5 ? 'warn' : 'ok', tip: `${spFmt(r.mbps)} Мбит/с · первые данные через ${r.ttfb.toFixed(0)} мс`};
+}
+function spDraw(){
+  const d = spData, box = $('#ms-speed');
+  $('#sp-run').disabled = d.running; $('#sp-run').textContent = d.running ? 'замеряю…' : 'Замерить скорость';
+  const srcs = Object.keys(d.cells || {}), dsts = [...new Set(srcs.flatMap(s => Object.keys(d.cells[s])))];
+  const nm = id => id === 'hub' && msData?.hubTun ? 'этот компьютер · через его VPN' : d.names[id] || id;
+  srcs.sort((a, b) => a === 'hub' ? -1 : b === 'hub' ? 1 : nm(a).localeCompare(nm(b))); dsts.sort((a, b) => nm(a).localeCompare(nm(b)));
+  if (msView === "speed") $("#ms-sum").innerHTML = d.running ? `замер скорости: ${esc(d.progress || 'начинаю…')}` : d.t ? `скорость замерена ${fAgo(d.t)} · раз в сутки, 4 МБ на пару${spClosedNote(d)}` : 'скорость ещё не замеряли';
+  if (!srcs.length){ box.innerHTML = `<div class="empty">${d.running ? 'идёт первый замер — пары по очереди, это несколько минут' : 'замеров ещё не было — первый через 10 минут после запуска хаба, или «Замерить скорость»'}</div>`; return }
+  const rows = srcs.map(s => `<tr><td class="msrc" data-hi="${s}">${esc(nm(s))}</td>${dsts.map(t => {
+    if (s === t) return '<td class="mself"></td>';
+    const c = spCell(d.cells[s]?.[t]);
+    return `<td class="mcell ${c.cls}${spSel && spSel[0] === s && spSel[1] === t ? ' sel' : ''}" data-sp="${s}|${t}" title="${esc(c.tip || '')}">${c.txt}</td>`;
+  }).join('')}</tr>`).join('');
+  box.innerHTML = `<table class="mtbl"><thead><tr><th>откуда \\ куда</th>${dsts.map(t => `<th data-hi="${t}">${esc(nm(t))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+  $$('[data-sp]').forEach(td => td.onclick = () => { spSel = td.dataset.sp.split('|'); spDraw(); spDetail() });
+  msHiApply();
+  if (spSel) spDetail();
+}
+function spDetail(){
+  const [s, t] = spSel, h = spData.hist?.[s]?.[t] || [], nm = id => id === 'hub' && msData?.hubTun ? 'этот компьютер · через его VPN' : spData.names[id] || id;
+  const max = Math.max(1, ...h.map(r => r.mbps));
+  $('#ms-det').innerHTML = `<div class="sec">${esc(nm(s))} → ${esc(nm(t))}: последние ${h.length} замеров</div>
+    <div class="sphist">${h.map(r => { const c = spCell(r); return `<div class="spb ${c.cls}" title="${new Date(r.t).toLocaleString('ru-RU')} · ${esc(c.tip || c.txt)}"><i style="height:${Math.max(4, r.mbps / max * 100)}%"></i></div>` }).join('')}</div>`;
+}
+$('#sp-run').onclick = async () => {
+  try { spData = await send('POST', '/api/speed/run'); spDraw(); clearTimeout(spT); spT = setTimeout(spLoad, 3000) } catch (e) { toast(e.message, true) }
+};
+
+// приёмники, к которым не подключился никто: файрвол закрывает временный порт замера
+function spClosedNote(d){
+  const cl = {};
+  for (const row of Object.values(d.cells || {})) for (const [t, r] of Object.entries(row)) { cl[t] ??= true; if (!/^порт не открылся/.test(r.err || '')) cl[t] = false }
+  const ids = Object.keys(cl).filter(t => cl[t]);
+  if (!ids.length) return '';
+  return `<br><span class="mute">не принимают замер (${ids.map(t => esc(d.names?.[t] || t)).join(', ')}): файрвол сервера закрывает временный порт, который агент открывает на 40 секунд</span>`;
+}
+
+// выбранный сервер: его строка и столбец подсвечены в матрице и в скорости; повторный клик — снять
+let msHi = null;
+function msHiApply(){
+  $$('#m-mesh .mtbl [data-hi]').forEach(e => e.classList.toggle('hion', e.dataset.hi === msHi));
+  $$('#m-mesh .mtbl [data-ms], #m-mesh .mtbl [data-sp]').forEach(td => {
+    const [a, b] = (td.dataset.ms || td.dataset.sp).split('|');
+    td.classList.toggle('hi', !!msHi && (a === msHi || b === msHi));
+  });
+  $$('#m-mesh .mtbl').forEach(t => t.classList.toggle('hiing', !!msHi));
+}
+$('#m-mesh').addEventListener('click', e => {
+  const h = e.target.closest('.mtbl [data-hi]'); if (!h) return;
+  msHi = msHi === h.dataset.hi ? null : h.dataset.hi; msHiApply();
+});
+
+// открывается ли хоть один порт на этом адресе с другого сервера (хаб за VPN не считаем)
+function msIPOkElsewhere(host, src){
+  for (const [s2, pm] of Object.entries(msData.cells || {})){
+    if (s2 === src || (s2 === 'hub' && msData.hubTun)) continue;
+    for (const [k, c] of Object.entries(pm)) if (c.ms > 0 && k.slice(0, k.lastIndexOf(':')).replace(/^\[|\]$/g, '') === host) return true;
+  }
+  return false;
+}
+
+// ключ «адрес:порт» как у хаба (IPv6 — в квадратных скобках)
+function msKey(p){ return p.host.includes(':') ? `[${p.host}]:${p.port}` : p.host + ':' + p.port }

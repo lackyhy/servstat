@@ -88,6 +88,7 @@ function openMore(){
       ${shItem(pv ? '○' : '●', pv ? 'Скрыть адреса серверов' : 'Показать адреса серверов', 'togglePriv()')}
     </div>
     <div class="msh-g">
+      ${shItem('▥', 'Доступность по дням', "location.hash='#/status'")}
       ${shItem('⚙', 'Настройки хаба', "location.hash='#/settings'")}
       ${shItem('⇩', 'Импорт серверов', 'openImport()')}
       ${shItem('⇪', 'Экспорт серверов', "$('#exportBtn').click()")}

@@ -171,6 +171,7 @@ func (n *Notifier) botLoop() {
 				{"command": "incidents", "description": "открытые инциденты с кнопками"},
 				{"command": "top", "description": "кто больше всех грузит CPU, память и сеть"},
 				{"command": "events", "description": "последние события: /events имя"},
+				{"command": "digest", "description": "сводка за вчера"},
 				{"command": "help", "description": "что умеет бот"},
 			}}, nil)
 		}
@@ -440,12 +441,14 @@ func (n *Notifier) command(text string, msgID int64) {
 			}
 			n.mu.Unlock()
 		}
+	case "/digest", "/summary":
+		n.tgSend(n.digestText(time.Now()), nil, msgID)
 	case "/top":
 		n.tgSend(n.topText(), nil, msgID)
 	case "/events":
 		n.tgSend(n.eventsText(arg), nil, msgID)
 	case "/help", "/start":
-		n.tgSend("<b>servstat</b>\n/status — серверы и открытые инциденты\n/incidents — открытые инциденты с кнопками\n/top — кто грузит CPU, память и сеть\n/events имя — последние события сервера (без имени — всех)\n\nКнопки под сообщением: «Принял» — без напоминаний; «Тихо» — без сообщений об этой проблеме на время; действия — перезапуск, лог, топ процессов, место на диске.", nil, msgID)
+		n.tgSend("<b>servstat</b>\n/status — серверы и открытые инциденты\n/incidents — открытые инциденты с кнопками\n/top — кто грузит CPU, память и сеть\n/events имя — последние события сервера (без имени — всех)\n/digest — сводка за вчера\n\nКнопки под сообщением: «Принял» — без напоминаний; «Тихо» — без сообщений об этой проблеме на время; действия — перезапуск, лог, топ процессов, место на диске.", nil, msgID)
 	}
 }
 

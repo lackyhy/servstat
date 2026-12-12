@@ -28,16 +28,20 @@ type NRule struct {
 }
 
 type NotifySettings struct {
-	Enabled     bool              `json:"enabled"`
-	Token       string            `json:"token,omitempty"`
-	ChatID      string            `json:"chatId,omitempty"`
-	QuietFrom   string            `json:"quietFrom,omitempty"` // «23:00» — тихие часы (только важное)
-	QuietTo     string            `json:"quietTo,omitempty"`
-	RepeatHours float64           `json:"repeatHours"` // напоминать о неустранённой проблеме; 0 — не напоминать
-	Resolved    bool              `json:"resolved"`    // сообщать «снова в норме»
-	Rules       map[string]NRule  `json:"rules"`
-	Ignore      []string          `json:"ignore,omitempty"`   // «сервер:svc:юнит», «сервер:cert:домен» — не тревога
-	BlockCmd    map[string]string `json:"blockCmd,omitempty"` // сервер → команда «при блокировке» (кнопка в Telegram)
+	Enabled         bool              `json:"enabled"`
+	Token           string            `json:"token,omitempty"`
+	ChatID          string            `json:"chatId,omitempty"`
+	QuietFrom       string            `json:"quietFrom,omitempty"` // «23:00» — тихие часы (только важное)
+	QuietTo         string            `json:"quietTo,omitempty"`
+	RepeatHours     float64           `json:"repeatHours"` // напоминать о неустранённой проблеме; 0 — не напоминать
+	Resolved        bool              `json:"resolved"`    // сообщать «снова в норме»
+	Rules           map[string]NRule  `json:"rules"`
+	Digest          string            `json:"digest,omitempty"`          // «09:00» — сводка за вчера каждый день; пусто — нет
+	Sentinel        string            `json:"sentinel,omitempty"`        // сервер-сторож, пока хаб выключен
+	SentinelHubGone bool              `json:"sentinelHubGone,omitempty"` // писать «хаб пропал / вернулся»
+	SentinelAway    int               `json:"sentinelAway,omitempty"`    // через сколько минут тишины хаба начинать (10)
+	Ignore          []string          `json:"ignore,omitempty"`          // «сервер:svc:юнит», «сервер:cert:домен» — не тревога
+	BlockCmd        map[string]string `json:"blockCmd,omitempty"`        // сервер → команда «при блокировке» (кнопка в Telegram)
 }
 
 var defaultRules = map[string]NRule{
@@ -72,25 +76,26 @@ type sentMsg struct {
 }
 
 type Notifier struct {
-	m         *Manager
-	mu        sync.Mutex
-	path      string
-	set       NotifySettings
-	alerts    map[string]*alertState
-	known     map[string]map[string]bool // id → IP, с которых уже входили по SSH
-	sshAt     map[string]time.Time
-	f2bAt     map[string]time.Time
-	statePath string
-	log       []sentMsg
-	client    *http.Client
-	sendFn    func(token, chat, text string) error // в тестах подменяется
-	hold      map[string]bool                      // серверы, состояние которых сейчас неизвестно (туннель поднимается) — их тревоги не снимаем
-	incs      []*Incident
-	keyMute   map[string]int64 // ключ проблемы → заглушено до
-	incDirty  bool
-	migrate   bool
-	fakeMsg   int64                        // номера сообщений в тестах
-	seenChats map[string]map[string]string // кто писал боту
+	m          *Manager
+	mu         sync.Mutex
+	path       string
+	set        NotifySettings
+	alerts     map[string]*alertState
+	known      map[string]map[string]bool // id → IP, с которых уже входили по SSH
+	sshAt      map[string]time.Time
+	f2bAt      map[string]time.Time
+	statePath  string
+	log        []sentMsg
+	client     *http.Client
+	sendFn     func(token, chat, text string) error // в тестах подменяется
+	hold       map[string]bool                      // серверы, состояние которых сейчас неизвестно (туннель поднимается) — их тревоги не снимаем
+	incs       []*Incident
+	keyMute    map[string]int64 // ключ проблемы → заглушено до
+	incDirty   bool
+	digestLast int64
+	migrate    bool
+	fakeMsg    int64                        // номера сообщений в тестах
+	seenChats  map[string]map[string]string // кто писал боту
 }
 
 func newNotifier(m *Manager, dataDir string) *Notifier {
@@ -107,10 +112,11 @@ func newNotifier(m *Manager, dataDir string) *Notifier {
 		}
 	}
 	var st struct {
-		Known     map[string]map[string]bool `json:"known"`
-		Alerts    map[string]*alertState     `json:"alerts"`
-		Incidents []*Incident                `json:"incidents"`
-		KeyMute   map[string]int64           `json:"keyMute"`
+		Known      map[string]map[string]bool `json:"known"`
+		Alerts     map[string]*alertState     `json:"alerts"`
+		Incidents  []*Incident                `json:"incidents"`
+		KeyMute    map[string]int64           `json:"keyMute"`
+		DigestLast int64                      `json:"digestLast"`
 	}
 	if b, err := os.ReadFile(n.statePath); err == nil && json.Unmarshal(b, &st) == nil {
 		if st.Known != nil {
@@ -119,7 +125,7 @@ func newNotifier(m *Manager, dataDir string) *Notifier {
 		if st.Alerts != nil { // сработавшие тревоги помним между перезапусками хаба — иначе каждый перезапуск шлёт их заново
 			n.alerts = st.Alerts
 		}
-		n.incs, n.keyMute = st.Incidents, st.KeyMute
+		n.incs, n.keyMute, n.digestLast = st.Incidents, st.KeyMute, st.DigestLast
 		n.migrate = st.Incidents == nil && len(st.Alerts) > 0 // хаб до инцидентов: о горящих тревогах уже писали
 	}
 	return n
@@ -299,6 +305,7 @@ func (n *Notifier) Loop() {
 	time.Sleep(45 * time.Second) // дать туннелям подняться после запуска
 	for {
 		n.check()
+		n.digestTick(time.Now())
 		time.Sleep(30 * time.Second)
 	}
 }
@@ -559,7 +566,7 @@ func (n *Notifier) pollSecurity(s Server, name string, ourIPs map[string]string,
 
 // saveState — под n.mu.
 func (n *Notifier) saveState() {
-	b, _ := json.Marshal(map[string]any{"known": n.known, "alerts": n.alerts, "incidents": n.incs, "keyMute": n.keyMute})
+	b, _ := json.Marshal(map[string]any{"known": n.known, "alerts": n.alerts, "incidents": n.incs, "keyMute": n.keyMute, "digestLast": n.digestLast})
 	os.WriteFile(n.statePath, b, 0o600)
 }
 

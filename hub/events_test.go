@@ -148,7 +148,11 @@ func TestMeshBlocking(t *testing.T) {
 	k := "10.0.0.3:443"
 	ok := ProbeRes{Host: "10.0.0.3", Port: 443, Ms: 30}
 	fail := ProbeRes{Host: "10.0.0.3", Port: 443, Err: "timeout"}
+	clock := time.Now()
+	meshNow = func() time.Time { return clock }
+	defer func() { meshNow = time.Now }()
 	round := func(a, b ProbeRes) {
+		clock = clock.Add(5 * time.Minute) // раунды раз в 5 минут
 		m.meshApply(tg, map[string]map[string]ProbeRes{"a": {k: a}, "b": {k: b}})
 	}
 	round(ok, ok)

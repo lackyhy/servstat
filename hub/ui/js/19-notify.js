@@ -30,6 +30,9 @@ async function openNotify(){
     $('#nt-log').innerHTML = r.log.length ? [...r.log].reverse().map(m => `<div><span class="mute">${new Date(m.t).toLocaleString('ru-RU')}</span>${m.err ? ` <span class="bad">не отправлено: ${esc(m.err)}</span>` : ''}\n${esc(m.text.replace(/<[^>]+>/g, ''))}</div>`).join('') : '<div class="mute">пока ничего не отправлялось</div>';
     $('#nt-block').innerHTML = (S.fleet?.servers || []).map(s => `<label><span>${esc(s.name)}</span><input type="text" data-ntb="${s.id}" value="${esc(ntSet.blockCmd?.[s.id] || '')}" placeholder="не задано" spellcheck="false" autocomplete="off"></label>`).join('');
     ntIgn = [...(ntSet.ignore || [])]; ntIgnDraw();
+    $('#nt-dg').value = ntSet.digest || '';
+    $('#nt-sn').innerHTML = '<option value="">нет</option>' + (S.fleet?.servers || []).map(s => `<option value="${s.id}" ${s.id === ntSet.sentinel ? 'selected' : ''}>${esc(s.name)}${s.geo ? ' · ' + esc(s.geo.cc) : ''}</option>`).join('');
+    $('#nt-sn-min').value = ntSet.sentinelAway || 10; $('#nt-sn-gone').checked = !!ntSet.sentinelHubGone;
     $('#nt-chats').style.display = 'none';
     $('#m-notify').classList.add('on');
   } catch (e) { toast(e.message, true) }
@@ -43,7 +46,7 @@ function ntCollect(){
   });
   const blockCmd = {};
   $$('#nt-block [data-ntb]').forEach(i => { if (i.value.trim()) blockCmd[i.dataset.ntb] = i.value.trim() });
-  return {blockCmd, ignore: ntIgn, enabled: $('#nt-en').checked, token: $('#nt-token').value.trim(), chatId: $('#nt-chat').value.trim(), quietFrom: $('#nt-qf').value, quietTo: $('#nt-qt').value,
+  return {blockCmd, ignore: ntIgn, digest: $('#nt-dg').value, sentinel: $('#nt-sn').value, sentinelAway: +$('#nt-sn-min').value || 10, sentinelHubGone: $('#nt-sn-gone').checked, enabled: $('#nt-en').checked, token: $('#nt-token').value.trim(), chatId: $('#nt-chat').value.trim(), quietFrom: $('#nt-qf').value, quietTo: $('#nt-qt').value,
     repeatHours: +$('#nt-rep').value || 0, resolved: $('#nt-res').checked, rules};
 }
 $('#notifyBtn').onclick = openNotify;
@@ -76,3 +79,5 @@ function ntIgnDraw(){
   }).join('') : '<div class="mute">пусто — «Не следить» есть у упавших сервисов и сертификатов на странице событий и в Telegram</div>';
 }
 $('#nt-ign').onclick = e => { const b = e.target.closest('[data-ign]'); if (!b) return; ntIgn.splice(+b.dataset.ign, 1); ntIgnDraw() };
+
+$('#nt-dg-now').onclick = async () => { try { await send('POST', '/api/notify/digest'); toast('сводка отправлена — проверьте Telegram') } catch (e) { toast(e.message, true) } };

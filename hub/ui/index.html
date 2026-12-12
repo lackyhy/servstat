@@ -27,6 +27,7 @@
       <button id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">⇩ Импорт серверов</button>
       <button id="meshBtn" title="открываются ли VPN- и SSH-порты серверов друг с друга и с этого компьютера — видно блокировки">⇄ Связность VPN</button>
       <button id="auditBtn" title="проверка безопасности всех серверов: SSH, fail2ban, файрвол, открытые базы, обновления, пользователи">⚑ Аудит безопасности</button>
+      <button onclick="location.hash='#/status'" title="работал ли каждый сервер — по дням за месяц">▥ Доступность</button>
       <button id="eventsBtn" title="что происходило на всех серверах: связь, перезагрузки, сервисы, обновления, команды, изменения конфигов">◷ Хронология событий</button>
     </div></div>
     <button class="btn pri" id="addBtn">+ Сервер</button>
@@ -143,6 +144,13 @@
     <div class="mute st-note">Хаб записывает сам: пропала и вернулась связь (дольше 2 минут), перезагрузки, обновления агента, упавшие и поднявшиеся сервисы, заполненный диск, обход через другой сервер, выполненные команды, изменения конфигов и состояния, отправленные уведомления, SSH-входы с новых адресов, блокировки VPN-портов. Клик по столбику — только этот отрезок времени, по имени сервера — только этот сервер.</div>
   </section>
 
+  <section id="status">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 style="margin:0;font-size:17px">Доступность</h2><span class="sp"></span>
+      <div class="seg" id="up-per"></div><button class="btn sm" id="up-share" title="картинка: имена, полоски и проценты, без адресов">Поделиться</button><button class="btn sm" id="up-png">Картинка</button></div>
+    <div class="card"><div class="mute" id="up-sum" style="font-size:13px;margin-bottom:8px"></div><div id="up-list" class="up-list"><div class="empty">загрузка…</div></div></div>
+    <div class="mute st-note">Простой — промежуток дольше 5 минут, когда агент не записал ни одной точки (агент пишет их и при выключенном компьютере, хаб забирает их при подключении). Короткие пропуски — перезапуск агента или хаба — не считаются. Серое — нет данных: агента тогда ещё не было.</div>
+  </section>
+
   <section id="search">
     <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a>
       <input type="search" id="sr-q" placeholder="порт, IP, процесс, сервис, контейнер, домен, клиент xray…" style="flex:1;min-width:240px">
@@ -238,9 +246,10 @@
 
 <div class="modal" id="m-mesh"><div class="dlg" style="width:min(1200px,100%)">
   <h2>Связность VPN</h2>
-  <div class="evbar"><span class="mute" id="ms-sum"></span><span class="sp"></span><div class="seg" id="ms-view"><button data-v="tbl">Матрица</button><button data-v="map">Карта</button></div><button class="btn sm" id="ms-run">Проверить сейчас</button></div>
+  <div class="evbar"><span class="mute" id="ms-sum"></span><span class="sp"></span><div class="seg" id="ms-view"><button data-v="tbl">Матрица</button><button data-v="map">Карта</button><button data-v="speed">Скорость</button></div><button class="btn sm" id="ms-run">Проверить сейчас</button><button class="btn sm" id="sp-run" style="display:none">Замерить скорость</button></div>
   <div class="tw" id="ms-tbl"></div>
   <div id="ms-map" class="msmap" style="display:none"></div>
+  <div id="ms-speed" class="tw" style="display:none"></div>
   <div id="ms-det" style="margin-top:12px"></div>
   <div class="mute" style="font-size:12px;margin-top:10px">Строки — откуда проверяем, столбцы — куда. Раз в 5 минут каждый сервер и этот компьютер пробуют TCP-подключение к VPN- и SSH-портам остальных серверов (порты берутся из снимка состояния: xray, x-ui, sing-box, caddy, nginx, socat, sshd и подобные). Зелёное — открывается (время подключения), жёлтое — открываются не все порты или были потери за сутки, красное — не открывается. Если порт пропал только с части серверов — похоже на блокировку: запись в хронологию и Telegram. Клик по ячейке — подробности по портам.</div>
   <div class="foot msx"><button class="btn" data-msx="share" title="картинка матрицы — отправить или сохранить">Поделиться</button><button class="btn" data-msx="png" title="скачать картинку матрицы">Картинка</button><button class="btn" data-msx="csv" title="таблица как на экране — открывается в Excel, Numbers, Google Таблицах">CSV</button><button class="btn" data-msx="csvp" title="подробно: каждая пара серверов и каждый порт — время, статус, потери">CSV по портам</button><span class="sp"></span><button class="btn" data-close>Закрыть</button></div>
@@ -284,6 +293,13 @@
     <label><span>тихие часы с <input type="time" id="nt-qf"> до <input type="time" id="nt-qt"></span><span class="mute">в это время приходит только важное: нет связи, диск, вход по SSH</span></label>
     <label><span>напоминать, если проблема не ушла, каждые <input type="number" id="nt-rep" min="0" step="0.5" style="width:60px"> ч</span><span class="mute">0 — не напоминать</span></label>
     <label><span><input type="checkbox" id="nt-res"> сообщать «снова в норме»</span></label>
+    <label><span>сводка за вчера каждый день в <input type="time" id="nt-dg"></span><span><button class="btn xs" id="nt-dg-now" type="button">прислать сейчас</button> <span class="mute">пусто — без сводки; команда /digest</span></span></label>
+  </div>
+  <h3 class="nt-h">Когда этот компьютер выключен</h3>
+  <div class="hint" style="margin-bottom:8px">Хаб работает, пока включён компьютер. Сервер-сторож получает от хаба бота и адреса остальных серверов; если хаб молчит дольше заданного (компьютер спит), сторож сам раз в 2 минуты проверяет серверы и пишет в Telegram, кто перестал отвечать и когда вернулся. Вернувшись, хаб забирает это в события. Токен бота хранится на стороже в /var/lib/srvagent/sentinel.json (0600). Выберите сервер не в России — оттуда Telegram может быть недоступен.</div>
+  <div class="nt-rules">
+    <label><span>сторож <select id="nt-sn"></select> начинает через <input type="number" id="nt-sn-min" min="3" max="120" style="width:60px"> мин тишины хаба</span></label>
+    <label><span><input type="checkbox" id="nt-sn-gone"> писать «хаб не на связи» и «хаб снова на связи»</span><span class="mute">иначе — только о серверах</span></label>
   </div>
   <h3 class="nt-h">Не слежу</h3>
   <div class="nt-ign" id="nt-ign"></div>

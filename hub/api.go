@@ -213,6 +213,31 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"count": len(ch)})
 	})
+	mux.HandleFunc("GET /api/notify/digest", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"text": a.m.notify.digestText(time.Now())})
+	})
+	// сводка в Telegram — прислать сейчас (проверить, как выглядит)
+	mux.HandleFunc("POST /api/notify/digest", func(w http.ResponseWriter, r *http.Request) {
+		s := a.m.notify.rawSettings()
+		if s.Token == "" || s.ChatID == "" {
+			writeErr(w, 400, "сначала настройте бота и чат")
+			return
+		}
+		a.m.notify.tgSend(a.m.notify.digestText(time.Now()), nil, 0)
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	// доступность по дням
+	mux.HandleFunc("GET /api/uptime", func(w http.ResponseWriter, r *http.Request) {
+		d, _ := strconv.Atoi(r.URL.Query().Get("days"))
+		writeJSON(w, map[string]any{"servers": a.m.Uptime(d, time.Now())})
+	})
+	// скорость между серверами
+	mux.HandleFunc("GET /api/speed", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, speeds.View(a.m)) })
+	mux.HandleFunc("POST /api/speed/run", func(w http.ResponseWriter, r *http.Request) {
+		go a.m.SpeedRound()
+		time.Sleep(300 * time.Millisecond)
+		writeJSON(w, speeds.View(a.m))
+	})
 	// инциденты: открытые и решённые за неделю; принять / заглушить / снять заглушку
 	mux.HandleFunc("GET /api/incidents", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, a.m.notify.Incidents())

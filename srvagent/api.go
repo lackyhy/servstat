@@ -194,6 +194,46 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"job": j.ID})
 	})
+	// замер скорости: этот сервер отдаёт (serve) или скачивает (fetch)
+	mux.HandleFunc("POST /api/speed/serve", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Token string `json:"token"`
+			Bytes int    `json:"bytes"`
+		}
+		if err := readJSON(r, &q); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		port, err := SpeedServe(q.Token, q.Bytes)
+		if err != nil {
+			writeErr(w, 409, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"port": port})
+	})
+	mux.HandleFunc("POST /api/speed/fetch", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Host  string `json:"host"`
+			Port  int    `json:"port"`
+			Token string `json:"token"`
+			SNI   string `json:"sni"`
+			Bytes int    `json:"bytes"`
+		}
+		if err := readJSON(r, &q); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, SpeedFetch(q.Host, q.Port, q.Token, q.SNI, q.Bytes))
+	})
+	// сторож: настройки от хаба; в ответ — что случилось, пока хаба не было
+	mux.HandleFunc("POST /api/sentinel", func(w http.ResponseWriter, r *http.Request) {
+		var c SentinelCfg
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&c); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"log": SentinelSet(c)})
+	})
 	mux.HandleFunc("POST /api/probe", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Targets []ProbeTarget
@@ -678,4 +718,4 @@ func features(xray bool) map[string]bool {
 const agentAPI = 2
 
 var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
-	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe"}
+	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe", "probetls", "speed", "sentinel"}

@@ -120,7 +120,7 @@ body.srvmode main{padding:0;max-width:none}
 #frame{flex:1;border:0;width:100%;background:var(--bg)}
 /* страницы «Команды» и «Поиск» */
 #cmd,#search,#fleet,#settings{display:none}
-body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash{display:none}
+body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash{display:none}
 #events{display:none}body.eventsmode #events{display:block}
 body.settingsmode #settings{display:block}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
@@ -316,6 +316,10 @@ body.showpriv .eye .off{display:none}
 .mcell.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent);font-weight:600}
 .mcell.sel{outline:2px solid var(--acc);outline-offset:-2px}
 .mself{background:repeating-linear-gradient(45deg,transparent 0 5px,var(--line) 5px 6px)}
+.mtbl [data-hi]{cursor:pointer;user-select:none}.mtbl [data-hi]:hover{color:var(--text)}
+.mtbl [data-hi].hion{background:color-mix(in srgb,var(--acc) 30%,var(--panel2));color:var(--text)}
+.mtbl.hiing .mcell:not(.hi),.mtbl.hiing .mself{opacity:.3}
+.mtbl .mcell.hi{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--acc) 10%,transparent)}
 .mtbl.det td{text-align:left;font-family:var(--mono)}
 .mesh-h,#ms-det .sec{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:4px 0 8px}
 
@@ -623,3 +627,28 @@ details.auth[open]>summary::before{content:"▾ "}
 .msmap .mscl{fill:var(--dim);font:11px var(--mono)}
 .msn.nodata circle{fill:var(--dim)}
 .msn.nodata text{fill:var(--mute)}
+
+/* история скорости пары */
+.sphist{display:flex;gap:3px;align-items:flex-end;height:70px;padding:6px 0}
+.spb{flex:1;max-width:22px;height:100%;display:flex;align-items:flex-end}
+.spb i{display:block;width:100%;border-radius:3px 3px 0 0;background:var(--ok)}
+.spb.warn i{background:var(--warn)}.spb.bad i{background:var(--bad);height:100%!important;opacity:.5}
+
+/* доступность */
+#status{display:none}body.statusmode #status{display:block}
+.up-list{display:grid;gap:2px}
+.up-r{display:grid;grid-template-columns:170px 1fr 70px;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.up-r:first-child{border-top:0}
+.up-n{display:flex;gap:8px;align-items:center;min-width:0;font-size:13.5px}
+.up-n a{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up-n .cc{font:11px var(--mono);color:var(--mute)}
+.up-bars{display:flex;gap:2px;height:22px;min-width:0}
+.up-bars i{flex:1;min-width:2px;border-radius:2px;background:var(--line2)}
+.up-bars i.ok{background:var(--ok);opacity:.8}.up-bars i.ok2{background:var(--ok)}
+.up-bars i.warn{background:var(--warn)}.up-bars i.bad{background:var(--bad)}
+.up-bars i:hover{outline:1px solid var(--text)}
+.up-p{text-align:right;font:600 13px var(--mono)}
+.up-p.ok,.up-p.ok2{color:var(--ok)}.up-p.warn{color:var(--warn)}.up-p.bad{color:var(--bad)}.up-p.nd{color:var(--mute)}
+@media (max-width:700px){.up-r{grid-template-columns:1fr 64px;row-gap:4px}.up-bars{grid-column:1/-1;grid-row:2}}
+.ms-ips{display:flex;flex-direction:column;gap:3px;margin:0 0 8px;font-size:12.5px}
+.ms-ips .ok{color:var(--ok)}.ms-ips .warn{color:var(--warn)}.ms-ips .bad{color:var(--bad);font-weight:600}
