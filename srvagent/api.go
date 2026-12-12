@@ -178,6 +178,7 @@ func (a *API) routes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/term", termHandler)
 	mux.HandleFunc("GET /api/backup", ServeBackup)
+	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, TakeSnapshot(a.socks.Get(3*time.Second))) })
 	mux.HandleFunc("GET /api/procs", a.procs)
 	mux.HandleFunc("GET /api/proc", a.procDetail)
 	mux.HandleFunc("POST /api/proc/signal", a.procSignal)
@@ -650,4 +651,4 @@ func features(xray bool) map[string]bool {
 const agentAPI = 2
 
 var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
-	"svcorigin", "features", "jobs", "exec", "search"}
+	"svcorigin", "features", "jobs", "exec", "search", "snapshot"}

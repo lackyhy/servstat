@@ -197,6 +197,14 @@ func (a *API) routes(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{"chats": c})
 	})
 	mux.HandleFunc("GET /api/metrics", a.metricsSeries)
+	mux.HandleFunc("POST /api/servers/{id}/changes", func(w http.ResponseWriter, r *http.Request) {
+		ch, err := a.m.CheckChanges(r.PathValue("id"))
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"count": len(ch)})
+	})
 	// хронология: ?id=<сервер> — один сервер, без id — общая лента
 	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		limit := 300

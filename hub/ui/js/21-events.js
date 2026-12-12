@@ -11,6 +11,7 @@ function openEvents(id){
   $('#ev-kind').innerHTML = Object.entries(EV_KINDS).map(([k, v]) => `<button data-evk="${k}" class="${k === 'all' ? 'on' : ''}">${v}</button>`).join('');
   $$('[data-evk]').forEach(b => b.onclick = () => { evState.kind = b.dataset.evk; $$('[data-evk]').forEach(x => x.classList.toggle('on', x === b)); evDraw() });
   $('#ev-list').innerHTML = '<div class="empty">загрузка…</div>';
+  $('#ev-check').style.display = s && has(s, 'snapshot') ? '' : 'none';
   $('#m-ev').classList.add('on');
   evLoad();
 }
@@ -44,4 +45,13 @@ function evDraw(){
   $('#ev-list').innerHTML = out;
 }
 $('#ev-q').oninput = () => evDraw();
+$('#ev-check').onclick = async () => {
+  const b = $('#ev-check'); b.disabled = true; b.textContent = 'снимаю…';
+  try {
+    const r = await send('POST', `/api/servers/${evState.id}/changes`, {});
+    toast(r.count ? `изменений: ${r.count}` : 'изменений нет (или это первый снимок)');
+    evLoad();
+  } catch (e) { toast(e.message, true) }
+  b.disabled = false; b.textContent = 'Δ проверить изменения';
+};
 $('#eventsBtn').onclick = () => openEvents(null);

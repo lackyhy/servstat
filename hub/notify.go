@@ -49,6 +49,7 @@ var defaultRules = map[string]NRule{
 	"loss":    {On: false, Value: 20, Minutes: 5},
 	"sshnew":  {On: true},
 	"f2b":     {On: false, Value: 50},
+	"changes": {On: true},
 }
 
 // важное — приходит и в тихие часы
@@ -310,8 +311,10 @@ func (n *Notifier) check() {
 			continue
 		}
 		st := nd.Status(s, av)
-		if st.State != "online" && st.State != "error" && st.State != "noagent" {
-			hold[s.ID] = true // подключается — о его тревогах пока ничего не знаем
+		if st.State != "online" {
+			// не на связи или подключается — о его тревогах (кроме «нет связи») сейчас ничего не известно:
+			// не снимаем их, иначе после каждого обрыва они «проходят» и приходят заново
+			hold[s.ID] = true
 		}
 		name := "<b>" + html.EscapeString(s.Name) + "</b>"
 		add := func(rule, key, text string, sustain time.Duration) {
@@ -410,7 +413,7 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 		}
 	}
 	for k, a := range n.alerts {
-		if id, _, _ := strings.Cut(k, ":"); active[k] || n.hold[id] {
+		if id, rest, _ := strings.Cut(k, ":"); active[k] || n.hold[id] && rest != "offline" {
 			continue
 		}
 		if a.Firing && set.Resolved {
@@ -533,4 +536,24 @@ func plainMsg(t string) string {
 		}
 	}
 	return html.UnescapeString(b.String())
+}
+
+// changesAlert — важные изменения на сервере (из снимков состояния).
+func (n *Notifier) changesAlert(server string, items []string) {
+	n.mu.Lock()
+	set := n.set
+	n.mu.Unlock()
+	if !set.Enabled || set.Token == "" || set.ChatID == "" || !set.Rules["changes"].On {
+		return
+	}
+	var b strings.Builder
+	b.WriteString("<b>" + html.EscapeString(server) + "</b>: изменения на сервере")
+	for i, t := range items {
+		if i == 10 {
+			fmt.Fprintf(&b, "\n… и ещё %d", len(items)-10)
+			break
+		}
+		b.WriteString("\n• " + html.EscapeString(t))
+	}
+	n.deliver(b.String())
 }

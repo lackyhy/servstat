@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 )
 
@@ -153,5 +154,19 @@ func TestHistoryAccum(t *testing.T) {
 func TestSoonDays(t *testing.T) {
 	if soonDays([]string{"1.2.3.4"}) != 2 || soonDays([]string{"a.com", "1.2.3.4"}) != 14 || soonDays(nil) != 14 {
 		t.Error("soonDays")
+	}
+}
+
+func TestKeyFingerprint(t *testing.T) {
+	fp, c, ok := keyFingerprint(`ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINBIPIIy9W9TAxGStrPqCevctnAiya2xf4irN+8VUH/G test@example`)
+	if !ok || fp != "SHA256:pmOPFy38tonnLpWjHGN/iPjN2+0WmQG0rEgJINcE4Hk" || c != "test@example (ssh-ed25519)" {
+		t.Fatalf("got %q %q %v", fp, c, ok)
+	}
+	fp2, c2, ok := keyFingerprint(`from="10.0.0.1",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINBIPIIy9W9TAxGStrPqCevctnAiya2xf4irN+8VUH/G test@example`)
+	if !ok || fp2 != fp || !strings.Contains(c2, "ограничениями") {
+		t.Fatalf("с опциями: %q %q %v", fp2, c2, ok)
+	}
+	if _, _, ok := keyFingerprint("# comment"); ok {
+		t.Fatal("комментарий")
 	}
 }

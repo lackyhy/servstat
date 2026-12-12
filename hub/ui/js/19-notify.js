@@ -14,6 +14,7 @@ const NT_RULES = [
   ['traffic', 'кончается трафик тарифа', r => `израсходовано ${ntNum('value', r.value)}% или кончится до сброса`],
   ['loss', 'потери пакетов до сервера', r => `${ntNum('value', r.value)}% дольше ${ntNum('minutes', r.minutes)} мин`],
   ['sshnew', 'вход по SSH с нового IP', () => '<span class="mute">свои серверы не считаются</span>'],
+  ['changes', 'изменения на сервере', () => '<span class="mute">новый SSH-ключ, пользователь, sudo, cron, порт наружу</span>'],
   ['f2b', 'всплеск банов fail2ban', r => `${ntNum('value', r.value)} адресов за час`],
 ];
 function ntNum(field, v){ return `<input type="number" min="0" step="any" data-ntf="${field}" value="${v ?? ''}">` }
