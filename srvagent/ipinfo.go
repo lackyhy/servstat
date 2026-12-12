@@ -1,7 +1,7 @@
 package main
 
-// Сведения о публичных IP сервера: страна, ASN и провайдер (DNS-сервис Team Cymru)
-// и проверка по спам-листам (DNSBL). Запросы делает сам сервер через свой DNS; кэш — 6 часов.
+// Сведения о публичных IP сервера: страна, ASN и провайдер (DNS-сервис Team Cymru),
+// местоположение и владелец сети (ipgeo.go) и проверка по спам-листам (DNSBL). Запросы делает сам сервер через свой DNS; кэш — 6 часов.
 
 import (
 	"context"
@@ -21,18 +21,20 @@ type BLHit struct {
 }
 
 type IPInfo struct {
-	IP       string  `json:"ip"`
-	Iface    string  `json:"iface"`
-	V6       bool    `json:"v6,omitempty"`
-	ASN      string  `json:"asn,omitempty"`
-	ASName   string  `json:"asName,omitempty"`
-	Country  string  `json:"country,omitempty"`
-	Prefix   string  `json:"prefix,omitempty"`
-	Registry string  `json:"registry,omitempty"`
-	PTR      string  `json:"ptr,omitempty"`
-	Lists    []BLHit `json:"lists"`
-	Listed   int     `json:"listed"`
-	At       int64   `json:"at"`
+	IP       string     `json:"ip"`
+	Iface    string     `json:"iface"`
+	V6       bool       `json:"v6,omitempty"`
+	ASN      string     `json:"asn,omitempty"`
+	ASName   string     `json:"asName,omitempty"`
+	Country  string     `json:"country,omitempty"`
+	Prefix   string     `json:"prefix,omitempty"`
+	Registry string     `json:"registry,omitempty"`
+	PTR      string     `json:"ptr,omitempty"`
+	Geo      *IPGeo     `json:"geo,omitempty"`
+	Net      *IPNetInfo `json:"net,omitempty"`
+	Lists    []BLHit    `json:"lists"`
+	Listed   int        `json:"listed"`
+	At       int64      `json:"at"`
 }
 
 var dnsbls = []string{"zen.spamhaus.org", "bl.spamcop.net", "b.barracudacentral.org", "dnsbl-1.uceprotect.net", "psbl.surriel.com", "dnsbl.dronebl.org", "bl.mailspike.net"}
@@ -131,6 +133,12 @@ func lookupIP(x IPInfo) IPInfo {
 	x.Lists = []BLHit{}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	// местоположение и владелец сети — по HTTPS, параллельно с DNS-запросами
+	var geo *IPGeo
+	var nw *IPNetInfo
+	done := make(chan struct{}, 2)
+	go func() { geo = lookupGeo(ctx, x.IP); done <- struct{}{} }()
+	go func() { nw = lookupRDAP(ctx, x.IP); done <- struct{}{} }()
 	rev := reverseIP(ip)
 	zone := "origin.asn.cymru.com"
 	if x.V6 {
@@ -195,6 +203,12 @@ func lookupIP(x IPInfo) IPInfo {
 				x.Listed++
 			}
 		}
+	}
+	<-done
+	<-done
+	x.Geo, x.Net = geo, nw
+	if geo != nil && geo.CountryCode != "" { // где стоит сервер; у Cymru — страна регистрации префикса
+		x.Country = strings.ToUpper(geo.CountryCode)
 	}
 	return x
 }

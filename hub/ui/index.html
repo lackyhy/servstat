@@ -128,6 +128,7 @@
     <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 id="ev-title" style="margin:0;font-size:17px">События</h2><span class="sp"></span>
       <button class="btn sm" id="ev-check" title="снять снимок состояния сейчас и сравнить с прошлым: пакеты, порты, сервисы, пользователи, SSH-ключи, cron, контейнеры">Δ проверить изменения</button>
       <button class="btn sm" id="ev-csv" title="выгрузить то, что сейчас показано, в таблицу">CSV</button></div>
+    <div class="card inc" id="inc-box" style="display:none"></div>
     <div class="card evf">
       <div class="evf-r"><input type="search" id="ev-q" placeholder="поиск: текст, сервер, сервис, IP…"><select id="ev-srv"></select><div class="seg" id="ev-per"></div></div>
       <div class="evf-r chips" id="ev-kind"></div>
@@ -284,6 +285,9 @@
     <label><span>напоминать, если проблема не ушла, каждые <input type="number" id="nt-rep" min="0" step="0.5" style="width:60px"> ч</span><span class="mute">0 — не напоминать</span></label>
     <label><span><input type="checkbox" id="nt-res"> сообщать «снова в норме»</span></label>
   </div>
+  <h3 class="nt-h">При блокировке VPN-порта</h3>
+  <div class="hint" style="margin-bottom:8px">Команда, которую бот предложит выполнить на заблокированном сервере: кнопка «Действие при блокировке» в сообщении, выполняется только после второго нажатия «Да». Например, сменить порт в x-ui или переключить DNS-запись на запасной сервер. Подставляются <code>{port}</code>, <code>{ports}</code>, <code>{src}</code> (откуда не открывается), <code>{server}</code>. Пусто — кнопки нет.</div>
+  <div class="nt-block" id="nt-block"></div>
   <details style="margin-top:12px"><summary class="mute" style="cursor:pointer;font-size:13px">последние отправленные</summary><div id="nt-log" class="nt-log"></div></details>
   <div class="foot"><span class="mute" style="margin-right:auto;font-size:12px;align-self:center">уведомления шлёт хаб — пока он запущен на этом компьютере</span><button class="btn" data-close>Закрыть</button><button class="btn pri" id="nt-save">Сохранить</button></div>
 </div></div>

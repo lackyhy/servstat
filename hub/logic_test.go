@@ -162,10 +162,14 @@ func TestNotifyRules(t *testing.T) {
 		t.Fatal("повтор раньше часа")
 	}
 	n.apply(c, set, t0.Add(66*time.Minute))
-	if len(sent) != 2 || !strings.Contains(sent[1], "всё ещё") {
+	if len(sent) != 2 || !strings.Contains(sent[1], "Всё ещё") {
 		t.Fatalf("нет напоминания: %v", sent)
 	}
 	n.apply(nil, set, t0.Add(70*time.Minute))
+	if len(sent) != 2 {
+		t.Fatalf("«в норме» раньше, чем проблема пропала на 5 минут: %v", sent[2:])
+	}
+	n.apply(nil, set, t0.Add(76*time.Minute))
 	if len(sent) != 3 || !strings.Contains(sent[2], "Снова в норме") {
 		t.Fatalf("нет «в норме»: %v", sent)
 	}

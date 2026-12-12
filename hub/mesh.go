@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net"
 	"os"
 	"sort"
@@ -343,17 +344,60 @@ func (m *Manager) meshApply(targets []meshTarget, res map[string]map[string]Prob
 			alerts = append(alerts, alert{t.ID, "ok", "связность: " + what + " снова открывается"})
 		}
 	}
-	mesh.mu.Unlock()
-	var tg []string
-	for _, a := range alerts {
-		m.event(a.id, "mesh", a.level, a.text)
-		if a.level != "ok" {
-			tg = append(tg, name[a.id]+": "+strings.TrimPrefix(a.text, "связность: "))
+	// инциденты: «сервер не открывается с источника» — один на пару серверов, с портами;
+	// «порт не открывается ни с одного» — один на порт
+	type grp struct {
+		src, tgt string
+		ports    []string
+		labels   []string
+	}
+	groups := map[string]*grp{}
+	for src, pm := range mesh.pairs {
+		for k, p := range pm {
+			if !p.alerted {
+				continue
+			}
+			t := owner[k]
+			key := "mesh:" + src + ">" + t.ID
+			g := groups[key]
+			if g == nil {
+				g = &grp{src: src, tgt: t.ID}
+				groups[key] = g
+			}
+			_, port, _ := net.SplitHostPort(k)
+			g.ports = append(g.ports, port)
+			g.labels = append(g.labels, label[k]+" "+port)
 		}
 	}
-	if len(tg) > 0 && m.notify != nil {
-		m.notify.meshAlert(tg)
+	downs := map[string]string{}
+	for k := range mesh.down {
+		downs[k] = owner[k].ID
 	}
+	mesh.mu.Unlock()
+	for _, a := range alerts {
+		m.event(a.id, "mesh", a.level, a.text)
+	}
+	if m.notify == nil {
+		return
+	}
+	on := m.notify.Settings().Rules["mesh"].On
+	specs := map[string]incSpec{}
+	if on {
+		for key, g := range groups {
+			sort.Strings(g.ports)
+			sort.Strings(g.labels)
+			specs[key] = incSpec{server: g.tgt, rule: "mesh", level: "warn",
+				text: "<b>" + html.EscapeString(name[g.tgt]) + "</b>: не открывается с " + html.EscapeString(name[g.src]) + " — " + html.EscapeString(strings.Join(g.labels, ", ")) + ", с других открывается — похоже на блокировку",
+				meta: map[string]string{"ports": strings.Join(g.ports, ","), "src": name[g.src]}}
+		}
+		for k, id := range downs {
+			specs["meshdown:"+k] = incSpec{server: id, rule: "meshdown", level: "err",
+				text: "<b>" + html.EscapeString(name[id]) + "</b>: " + html.EscapeString(label[k]) + " (порт " + k[strings.LastIndex(k, ":")+1:] + ") не открывается ни с одного сервера — сервис остановлен или порт закрыт"}
+		}
+	}
+	now := time.Now()
+	m.notify.syncIncidents("mesh", specs, now)
+	m.notify.incTick(now)
 }
 
 func (m *Manager) meshJSON() map[string]any {

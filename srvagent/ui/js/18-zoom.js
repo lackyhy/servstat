@@ -26,4 +26,4 @@ function renderDomains(list){
   }).join('');
 }
 $('#ov-dom-re').onclick = async () => { try { renderDomains(await api('api/domains?force=1')) } catch (e) { toast(e.message, true) } };
-$('#ov-ip-re').onclick = async () => { try { S.ipi = await api('api/ipinfo?force=1'); S.ipT = Date.now(); renderIPs() } catch (e) { toast(e.message, true) } };
+$('#ov-ip-re').onclick = async () => { try { S.ipi = await api('api/ipinfo?force=1'); S.ipi._rx = Date.now(); S.ipT = Date.now(); renderIPs() } catch (e) { toast(e.message, true) } };

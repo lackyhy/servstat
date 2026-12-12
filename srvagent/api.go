@@ -61,7 +61,7 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/certs", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, Certs(r.URL.Query().Get("force") == "1")) })
 	mux.HandleFunc("GET /api/ipinfo", func(w http.ResponseWriter, r *http.Request) {
 		l, busy := IPInfos(r.URL.Query().Get("force") == "1")
-		writeJSON(w, map[string]any{"ips": l, "checking": busy})
+		writeJSON(w, map[string]any{"ips": l, "checking": busy, "clock": clockInfo()})
 	})
 	mux.HandleFunc("GET /api/xui", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, XUI(a.socks.Get(3*time.Second), a.sys.Procs()))

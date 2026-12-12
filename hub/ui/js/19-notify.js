@@ -28,6 +28,7 @@ async function openNotify(){
     $('#nt-qf').value = ntSet.quietFrom || ''; $('#nt-qt').value = ntSet.quietTo || ''; $('#nt-rep').value = ntSet.repeatHours ?? 6; $('#nt-res').checked = ntSet.resolved;
     $('#nt-rules').innerHTML = NT_RULES.map(([k, label, fn]) => { const r = ntSet.rules[k] || {}; return `<label data-ntr="${k}"><span><input type="checkbox" data-ntf="on" ${r.on ? 'checked' : ''}> ${label}</span><span>${fn(r)}</span></label>` }).join('');
     $('#nt-log').innerHTML = r.log.length ? [...r.log].reverse().map(m => `<div><span class="mute">${new Date(m.t).toLocaleString('ru-RU')}</span>${m.err ? ` <span class="bad">не отправлено: ${esc(m.err)}</span>` : ''}\n${esc(m.text.replace(/<[^>]+>/g, ''))}</div>`).join('') : '<div class="mute">пока ничего не отправлялось</div>';
+    $('#nt-block').innerHTML = (S.fleet?.servers || []).map(s => `<label><span>${esc(s.name)}</span><input type="text" data-ntb="${s.id}" value="${esc(ntSet.blockCmd?.[s.id] || '')}" placeholder="не задано" spellcheck="false" autocomplete="off"></label>`).join('');
     $('#nt-chats').style.display = 'none';
     $('#m-notify').classList.add('on');
   } catch (e) { toast(e.message, true) }
@@ -39,7 +40,9 @@ function ntCollect(){
     if (v) r.value = +v.value || 0; if (m) r.minutes = +m.value || 0;
     rules[l.dataset.ntr] = r;
   });
-  return {enabled: $('#nt-en').checked, token: $('#nt-token').value.trim(), chatId: $('#nt-chat').value.trim(), quietFrom: $('#nt-qf').value, quietTo: $('#nt-qt').value,
+  const blockCmd = {};
+  $$('#nt-block [data-ntb]').forEach(i => { if (i.value.trim()) blockCmd[i.dataset.ntb] = i.value.trim() });
+  return {blockCmd, enabled: $('#nt-en').checked, token: $('#nt-token').value.trim(), chatId: $('#nt-chat').value.trim(), quietFrom: $('#nt-qf').value, quietTo: $('#nt-qt').value,
     repeatHours: +$('#nt-rep').value || 0, resolved: $('#nt-res').checked, rules};
 }
 $('#notifyBtn').onclick = openNotify;

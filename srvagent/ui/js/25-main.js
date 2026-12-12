@@ -22,7 +22,7 @@ async function load(){
   if (tab === 'overview'){
     if (S.ovRange !== '10m' && Date.now() - S.histT > 30000){ S.histT = Date.now(); jobs.push(api('api/history?range=' + S.ovRange).then(d => S.hist = d)) }
     if (Date.now() - S.certT > 60000){ S.certT = Date.now(); jobs.push(api('api/certs').then(d => S.certs = d)) }
-    if (!S.ipi || S.ipi.checking ? Date.now() - S.ipT > 5000 : Date.now() - S.ipT > 300000){ S.ipT = Date.now(); jobs.push(api('api/ipinfo').then(d => S.ipi = d)) }
+    if (!S.ipi || S.ipi.checking ? Date.now() - S.ipT > 5000 : Date.now() - S.ipT > 300000){ S.ipT = Date.now(); jobs.push(api('api/ipinfo').then(d => { d._rx = Date.now(); S.ipi = d })) }
   }
   if (tab === 'containers'){ jobs.push(api('api/docker').then(d => S.docker = d)); if (S.showImages && Date.now() - imgT > 10000){ imgT = Date.now(); jobs.push(api('api/docker/images').then(d => S.images = d)) } }
   if (tab === 'logs' && $('#lg-follow').checked) jobs.push(loadLogs());

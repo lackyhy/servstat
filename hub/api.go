@@ -213,6 +213,23 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"count": len(ch)})
 	})
+	// инциденты: открытые и решённые за неделю; принять / заглушить / снять заглушку
+	mux.HandleFunc("GET /api/incidents", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, a.m.notify.Incidents())
+	})
+	mux.HandleFunc("POST /api/incidents/{id}/{act}", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Minutes int `json:"minutes"`
+		}
+		readJSON(r, &q)
+		inc, err := a.m.notify.incAction(r.PathValue("id"), r.PathValue("act"), q.Minutes)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		go a.m.notify.refreshMsg(inc.ID)
+		writeJSON(w, map[string]any{"ok": true})
+	})
 	// хронология: ?id=<сервер> — один сервер, без id — общая лента
 	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		limit := 300

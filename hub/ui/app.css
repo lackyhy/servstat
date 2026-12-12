@@ -545,3 +545,25 @@ details.auth[open]>summary::before{content:"▾ "}
   .evlist.page .evrow .evgo{order:3;margin-left:auto}.evlist.page .evrow .evx{order:4}
   .evh{padding:12px}
 }
+
+/* инциденты */
+.inc{margin-bottom:12px;padding:10px 12px}
+.inc-h{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13.5px}
+.inc-h .sp{flex:1}
+.inc-r{display:flex;gap:10px;align-items:center;padding:8px 0 8px 10px;border-top:1px solid var(--line);border-left:3px solid var(--line2)}
+.inc-r.lv-err{border-left-color:var(--bad)}
+.inc-r.lv-warn{border-left-color:var(--warn)}
+.inc-r.done{opacity:.6;border-left-color:var(--line2)}
+.inc-m{flex:1;min-width:0;font-size:13px;color:var(--text)}
+.inc-s{font-size:11.5px;margin-top:2px}
+.inc-k{font-size:11px;color:var(--mute);border:1px solid var(--line2);border-radius:5px;padding:0 5px;margin-right:4px}
+.inc-t{font-size:11px;border-radius:5px;padding:0 6px;margin-left:4px;background:var(--line);color:var(--mute)}
+.inc-t.warn{color:var(--warn)}
+.inc-b{display:flex;gap:6px;flex:none}
+.nt-block{display:grid;gap:6px}
+.nt-block label{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;font-size:13px}
+.nt-block input{font-family:var(--mono);font-size:12px}
+@media (max-width:700px){.inc-r{flex-direction:column;align-items:stretch}.inc-b{justify-content:flex-start}.nt-block label{grid-template-columns:1fr}}
+.inc-srv{color:var(--text);font-weight:600;text-decoration:none}
+.inc-srv:hover{text-decoration:underline}
+.inc-more{margin:6px 0 0 10px}

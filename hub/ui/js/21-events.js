@@ -29,8 +29,8 @@ async function evLoad(){
   clearTimeout(evState.t);
   if (S.route.page !== 'events') return;
   try {
-    const r = await api('/api/events?limit=30000');
-    evState.list = r.events || []; evState.loaded = true; evDraw();
+    const [r, inc] = await Promise.all([api('/api/events?limit=30000'), api('/api/incidents').catch(() => null)]);
+    evState.list = r.events || []; evState.loaded = true; evState.inc = inc; evDraw(); incDraw();
   } catch (e) { $('#ev-list').innerHTML = `<div class="bad">${esc(e.message)}</div>` }
   evState.t = setTimeout(evLoad, 20000);
 }
@@ -173,3 +173,46 @@ $('#ev-check').onclick = async () => {
   b.disabled = false; b.textContent = 'Δ проверить изменения';
 };
 $('#eventsBtn').onclick = () => openEvents(null);
+
+// ---------- инциденты: склеенные тревоги и блокировки ----------
+const INC_RULE = {offline: 'нет связи', cpu: 'CPU', mem: 'память', disk: 'диск', service: 'сервис', cert: 'сертификат', traffic: 'трафик', loss: 'потери', mesh: 'блокировка', meshdown: 'порт закрыт'};
+function incDur(ms){
+  const m = Math.round(ms / 6e4);
+  if (m < 1) return 'меньше минуты';
+  if (m < 60) return m + ' мин';
+  if (m < 2880) return Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + m % 60 + ' мин' : '');
+  return Math.floor(m / 1440) + ' дн. ' + Math.floor(m % 1440 / 60) + ' ч';
+}
+function incRow(x, open){
+  const now = Date.now(), t = new Date(x.start);
+  const when = t.toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  const dur = x.state === 'resolved' ? 'длилось ' + incDur(x.end - x.start) : (x.state === 'calming' ? 'пропало, жду · ' : '') + 'длится ' + incDur(now - x.start);
+  const tags = [x.unstable && '<span class="inc-t warn">нестабильно</span>', x.ack && '<span class="inc-t">принято</span>',
+    x.muted > now && `<span class="inc-t">тихо до ${new Date(x.muted).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'})}</span>`].filter(Boolean).join('');
+  const btns = open ? `${x.ack ? '' : `<button class="btn xs" data-inc="${x.id}" data-act="ack">Принял</button>`}${x.muted > now ? `<button class="btn xs" data-inc="${x.id}" data-act="unmute">Снять тишину</button>` : `<button class="btn xs" data-inc="${x.id}" data-act="mute" data-min="60">Тихо 1 ч</button>`}` : '';
+  const last = x.notes?.length ? ' · ' + esc(x.notes[x.notes.length - 1].replace(/^\S+ \S+ /, '')) : '';
+  const who = evState.id ? '' : `<a class="inc-srv" href="#/events/${x.server}">${esc(evSrvName(x.server))}</a> `;
+  return `<div class="inc-r lv-${x.level}${open ? '' : ' done'}"><div class="inc-m"><div><span class="inc-k">${INC_RULE[x.rule] || esc(x.rule)}</span> ${who}${privIPs(x.title)} ${tags}</div>
+    <div class="mute inc-s">с ${when} · ${dur} · проверок ${x.count}${x.flaps ? ` · возвращалось ${x.flaps} раз` : ''}${last}</div></div><div class="inc-b">${btns}</div></div>`;
+}
+function incDraw(){
+  const box = $('#inc-box'), r = evState.inc;
+  if (!r){ box.style.display = 'none'; return }
+  const f = x => !evState.id || x.server === evState.id;
+  const open = r.open.filter(f), done = r.recent.filter(f);
+  if (!open.length && !done.length){ box.style.display = 'none'; return }
+  box.style.display = '';
+  const showDone = store.get('inc.done', false), all = evState.incAll, lim = all ? open.length : 5;
+  const more = open.length > 5 ? `<button class="btn xs ghost inc-more" id="inc-all">${all ? 'свернуть' : 'ещё ' + (open.length - 5)}</button>` : '';
+  box.innerHTML = `<div class="inc-h"><b>${open.length ? 'Открытые инциденты: ' + open.length : 'Открытых инцидентов нет'}</b><span class="sp"></span>${done.length ? `<button class="btn xs ghost" id="inc-tg">${showDone ? 'скрыть' : 'показать'} решённые за неделю (${done.length})</button>` : ''}</div>`
+    + open.slice(0, lim).map(x => incRow(x, true)).join('') + more + (showDone ? done.map(x => incRow(x, false)).join('') : '');
+}
+$('#inc-box').addEventListener('click', async e => {
+  if (e.target.id === 'inc-all'){ evState.incAll = !evState.incAll; incDraw(); return }
+  if (e.target.id === 'inc-tg'){ store.set('inc.done', !store.get('inc.done', false)); incDraw(); return }
+  const b = e.target.closest('[data-inc]'); if (!b) return;
+  try {
+    await send('POST', `/api/incidents/${b.dataset.inc}/${b.dataset.act}`, {minutes: +b.dataset.min || 0});
+    evState.inc = await api('/api/incidents'); incDraw();
+  } catch (err) { toast(err.message, true) }
+});

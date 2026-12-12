@@ -15,7 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,14 +28,15 @@ type NRule struct {
 }
 
 type NotifySettings struct {
-	Enabled     bool             `json:"enabled"`
-	Token       string           `json:"token,omitempty"`
-	ChatID      string           `json:"chatId,omitempty"`
-	QuietFrom   string           `json:"quietFrom,omitempty"` // «23:00» — тихие часы (только важное)
-	QuietTo     string           `json:"quietTo,omitempty"`
-	RepeatHours float64          `json:"repeatHours"` // напоминать о неустранённой проблеме; 0 — не напоминать
-	Resolved    bool             `json:"resolved"`    // сообщать «снова в норме»
-	Rules       map[string]NRule `json:"rules"`
+	Enabled     bool              `json:"enabled"`
+	Token       string            `json:"token,omitempty"`
+	ChatID      string            `json:"chatId,omitempty"`
+	QuietFrom   string            `json:"quietFrom,omitempty"` // «23:00» — тихие часы (только важное)
+	QuietTo     string            `json:"quietTo,omitempty"`
+	RepeatHours float64           `json:"repeatHours"` // напоминать о неустранённой проблеме; 0 — не напоминать
+	Resolved    bool              `json:"resolved"`    // сообщать «снова в норме»
+	Rules       map[string]NRule  `json:"rules"`
+	BlockCmd    map[string]string `json:"blockCmd,omitempty"` // сервер → команда «при блокировке» (кнопка в Telegram)
 }
 
 var defaultRules = map[string]NRule{
@@ -83,6 +84,12 @@ type Notifier struct {
 	client    *http.Client
 	sendFn    func(token, chat, text string) error // в тестах подменяется
 	hold      map[string]bool                      // серверы, состояние которых сейчас неизвестно (туннель поднимается) — их тревоги не снимаем
+	incs      []*Incident
+	keyMute   map[string]int64 // ключ проблемы → заглушено до
+	incDirty  bool
+	migrate   bool
+	fakeMsg   int64                        // номера сообщений в тестах
+	seenChats map[string]map[string]string // кто писал боту
 }
 
 func newNotifier(m *Manager, dataDir string) *Notifier {
@@ -99,8 +106,10 @@ func newNotifier(m *Manager, dataDir string) *Notifier {
 		}
 	}
 	var st struct {
-		Known  map[string]map[string]bool `json:"known"`
-		Alerts map[string]*alertState     `json:"alerts"`
+		Known     map[string]map[string]bool `json:"known"`
+		Alerts    map[string]*alertState     `json:"alerts"`
+		Incidents []*Incident                `json:"incidents"`
+		KeyMute   map[string]int64           `json:"keyMute"`
 	}
 	if b, err := os.ReadFile(n.statePath); err == nil && json.Unmarshal(b, &st) == nil {
 		if st.Known != nil {
@@ -109,6 +118,8 @@ func newNotifier(m *Manager, dataDir string) *Notifier {
 		if st.Alerts != nil { // сработавшие тревоги помним между перезапусками хаба — иначе каждый перезапуск шлёт их заново
 			n.alerts = st.Alerts
 		}
+		n.incs, n.keyMute = st.Incidents, st.KeyMute
+		n.migrate = st.Incidents == nil && len(st.Alerts) > 0 // хаб до инцидентов: о горящих тревогах уже писали
 	}
 	return n
 }
@@ -234,6 +245,14 @@ func (n *Notifier) FindChats(token string) ([]map[string]string, error) {
 	}
 	seen := map[int64]bool{}
 	out := []map[string]string{}
+	n.mu.Lock()
+	for _, c := range n.seenChats {
+		out = append(out, c)
+		if id, err := strconv.ParseInt(c["id"], 10, 64); err == nil {
+			seen[id] = true
+		}
+	}
+	n.mu.Unlock()
 	for _, u := range r.Result {
 		if u.Message == nil || seen[u.Message.Chat.ID] {
 			continue
@@ -271,6 +290,7 @@ func inQuiet(from, to string, t time.Time) bool {
 
 // Loop — проверка правил раз в 30 с.
 func (n *Notifier) Loop() {
+	go n.botLoop()
 	time.Sleep(45 * time.Second) // дать туннелям подняться после запуска
 	for {
 		n.check()
@@ -288,9 +308,7 @@ func (n *Notifier) check() {
 	n.mu.Lock()
 	set := n.set
 	n.mu.Unlock()
-	if !set.Enabled || set.Token == "" || set.ChatID == "" {
-		return
-	}
+	tg := set.Enabled && set.Token != "" && set.ChatID != ""
 	R := set.Rules
 	now := time.Now()
 	av := agentVersion()
@@ -361,7 +379,7 @@ func (n *Notifier) check() {
 			add("loss", "loss", fmt.Sprintf("потери пинга %.0f%%", st.Ping.Loss), min(r))
 		}
 		// SSH-входы с новых адресов и всплеск банов — опрашиваем агента не чаще раза в 5 минут
-		if (R["sshnew"].On || R["f2b"].On) && now.Sub(n.sshAt[s.ID]) > 5*time.Minute {
+		if tg && (R["sshnew"].On || R["f2b"].On) && now.Sub(n.sshAt[s.ID]) > 5*time.Minute {
 			n.sshAt[s.ID] = now
 			go n.pollSecurity(s, name, ourIPs, R)
 		}
@@ -383,11 +401,12 @@ func (sum *Summary) ipList() []string {
 	return out
 }
 
-// apply — состояния тревог: сработала (держится дольше порога), напоминание, снова в норме.
+// apply — состояния тревог (держится дольше порога — сработала) и инциденты по сработавшим;
+// сообщения, напоминания и «снова в норме» шлёт слой инцидентов (incidents.go).
 func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 	n.mu.Lock()
 	active := map[string]bool{}
-	var fire, resolved []string
+	specs := map[string]incSpec{}
 	for _, c := range conds {
 		active[c.key] = true
 		a := n.alerts[c.key]
@@ -396,44 +415,61 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 			n.alerts[c.key] = a
 		}
 		a.Text = c.text
-		repeat := c.repeat
-		if repeat == 0 {
-			repeat = time.Duration(set.RepeatHours * float64(time.Hour))
-		}
-		quiet := inQuiet(set.QuietFrom, set.QuietTo, now) && !criticalRules[c.rule]
-		switch {
-		case !a.Firing && now.Sub(a.Since) >= c.sustain && !quiet:
+		if !a.Firing && now.Sub(a.Since) >= c.sustain {
 			a.Firing, a.LastSent = true, now
-			fire = append(fire, c.text)
-			if id, _, ok := strings.Cut(c.key, ":"); ok {
-				n.m.event(id, "notify", "info", "в Telegram: "+plainMsg(c.text))
-			}
-		case a.Firing && repeat > 0 && now.Sub(a.LastSent) >= repeat && !quiet:
-			a.LastSent = now
-			fire = append(fire, c.text+" <i>(всё ещё)</i>")
+			n.incDirty = true
 		}
 	}
 	for k, a := range n.alerts {
 		if id, rest, _ := strings.Cut(k, ":"); active[k] || n.hold[id] && rest != "offline" {
 			continue
 		}
-		if a.Firing && set.Resolved {
-			resolved = append(resolved, a.Text)
-		}
 		delete(n.alerts, k)
+		if a.Firing {
+			n.incDirty = true
+		}
 	}
-	if len(fire)+len(resolved) > 0 {
-		n.saveState()
+	rules := map[string]string{}
+	for _, c := range conds {
+		rules[c.key] = c.rule
+	}
+	for k, a := range n.alerts {
+		if !a.Firing {
+			continue
+		}
+		id, rest, _ := strings.Cut(k, ":")
+		rule := rules[k]
+		if rule == "" { // держится, пока сервер подключается: правило — по ключу
+			rule = strings.SplitN(rest, ":", 2)[0]
+			if rule == "svc" {
+				rule = "service"
+			}
+		}
+		sp := incSpec{server: id, rule: rule, level: "warn", text: a.Text, critical: criticalRules[rule], since: a.Since}
+		if rule == "offline" || rule == "disk" {
+			sp.level = "err"
+		}
+		if rule == "cert" || rule == "traffic" {
+			sp.repeat = 24 * time.Hour
+		}
+		if svc, ok := strings.CutPrefix(rest, "svc:"); ok {
+			sp.meta = map[string]string{"svc": svc}
+		}
+		specs["alert:"+k] = sp
 	}
 	n.mu.Unlock()
-	sort.Strings(fire)
-	if len(fire) > 0 {
-		n.deliver("<b>Проблемы</b>\n" + strings.Join(fire, "\n"))
+	n.syncIncidents("alert:", specs, now)
+	n.mu.Lock()
+	if n.migrate {
+		n.migrate = false
+		for _, inc := range n.incs {
+			if inc.Msg == 0 {
+				inc.Msg, inc.Notified = -1, now.UnixMilli() // сообщение было, но без кнопок
+			}
+		}
 	}
-	if len(resolved) > 0 {
-		sort.Strings(resolved)
-		n.deliver("<b>Снова в норме</b>\n" + strings.Join(resolved, "\n"))
-	}
+	n.mu.Unlock()
+	n.incTick(now, set)
 }
 
 func (n *Notifier) pollSecurity(s Server, name string, ourIPs map[string]string, R map[string]NRule) {
@@ -515,7 +551,7 @@ func (n *Notifier) pollSecurity(s Server, name string, ourIPs map[string]string,
 
 // saveState — под n.mu.
 func (n *Notifier) saveState() {
-	b, _ := json.Marshal(map[string]any{"known": n.known, "alerts": n.alerts})
+	b, _ := json.Marshal(map[string]any{"known": n.known, "alerts": n.alerts, "incidents": n.incs, "keyMute": n.keyMute})
 	os.WriteFile(n.statePath, b, 0o600)
 }
 
@@ -554,22 +590,6 @@ func (n *Notifier) changesAlert(server string, items []string) {
 			fmt.Fprintf(&b, "\n… и ещё %d", len(items)-10)
 			break
 		}
-		b.WriteString("\n• " + html.EscapeString(t))
-	}
-	n.deliver(b.String())
-}
-
-// meshAlert — блокировки и недоступные порты из матрицы связности.
-func (n *Notifier) meshAlert(items []string) {
-	n.mu.Lock()
-	set := n.set
-	n.mu.Unlock()
-	if !set.Enabled || set.Token == "" || set.ChatID == "" || !set.Rules["mesh"].On {
-		return
-	}
-	var b strings.Builder
-	b.WriteString("<b>Связность VPN</b>")
-	for _, t := range items {
 		b.WriteString("\n• " + html.EscapeString(t))
 	}
 	n.deliver(b.String())
