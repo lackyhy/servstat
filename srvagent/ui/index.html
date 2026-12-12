@@ -14,7 +14,7 @@
     <div class="host mono" id="hhost">—</div>
     <div class="hstats" id="hstats"></div>
     <button class="btn sm" id="privBtn" title="показать / скрыть IP-адреса"><svg class="off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg><svg class="on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
-    <button class="btn sm" id="pauseBtn" title="Пауза автообновления (пробел)">⏸ пауза</button>
+    <button class="btn sm" id="pauseBtn" title="Пауза автообновления (пробел)">‖ пауза</button>
   </div>
   <nav class="tabs" id="tabs">
     <button data-tab="overview" class="on">Обзор</button>
@@ -40,7 +40,7 @@
   <div class="tools" style="margin:12px 0 0"><span class="mute">Графики за</span>
     <div class="seg" id="ov-rng"><button data-v="10m">10 мин</button><button data-v="1h">час</button><button data-v="24h">сутки</button><button data-v="168h">неделю</button><button data-v="720h">30 дней</button></div>
     <span class="mute" id="ov-rngh" style="font-size:12px"></span>
-    <span class="zoombar" id="ov-zoom"><span>масштаб:</span><b id="ov-zoom-r"></b><button class="btn xs" id="ov-zoom-x" title="вернуть обычный вид (или двойной клик по графику)">⟲ сбросить масштаб</button></span>
+    <span class="zoombar" id="ov-zoom"><span>масштаб:</span><b id="ov-zoom-r"></b><button class="btn xs" id="ov-zoom-x" title="вернуть обычный вид (или двойной клик по графику)">↺ сбросить масштаб</button></span>
     <span class="sp"></span><span class="dim" style="font-size:11px">зажмите и протяните по графику — приблизить отрезок</span></div>
   <div class="grid g3" style="margin-top:12px">
     <div class="card"><h3>CPU и память, %</h3><div class="legend"><span style="--c:var(--acc)">CPU</span><span style="--c:var(--lo)">Память</span></div><div class="chart" id="ch-cpu"></div></div>
@@ -125,7 +125,7 @@
   </div>
   <div class="grid g-kpi" id="tr-kpi"></div>
   <div class="grid g2" style="margin-top:12px">
-    <div class="card"><h3>Трафик в секунду <span class="r mute"><span id="tr-zoom" style="display:none"><b id="tr-zoom-r" class="mono" style="color:var(--text)"></b> <button class="btn xs" id="tr-zoom-x" title="сбросить масштаб (или двойной клик)">⟲</button> · </span>весь, без фильтра · протяните — приблизить</span></h3><div class="legend"><span style="--c:var(--in)">вход</span><span style="--c:var(--out)">выход</span><span style="--c:var(--lo)">loopback</span></div><div class="chart" id="ch-tr"></div></div>
+    <div class="card"><h3>Трафик в секунду <span class="r mute"><span id="tr-zoom" style="display:none"><b id="tr-zoom-r" class="mono" style="color:var(--text)"></b> <button class="btn xs" id="tr-zoom-x" title="сбросить масштаб (или двойной клик)">↺</button> · </span>весь, без фильтра · протяните — приблизить</span></h3><div class="legend"><span style="--c:var(--in)">вход</span><span style="--c:var(--out)">выход</span><span style="--c:var(--lo)">loopback</span></div><div class="chart" id="ch-tr"></div></div>
     <div class="card"><h3>Протоколы <span class="r mute">с момента запуска</span></h3><div class="bars" id="tr-proto"></div></div>
   </div>
   <div class="alertbox" id="tr-off" style="display:none;margin-top:12px"></div>
@@ -134,7 +134,7 @@
     <select id="tr-sort"><option value="rate">по скорости</option><option value="bytes">по объёму</option><option value="last">последние</option><option value="first">новые</option><option value="pkts">по пакетам</option></select>
     <span class="sp"></span>
     <span class="mute" id="tr-n"></span>
-    <button class="btn sm" id="pk-pause" style="display:none">⏸</button>
+    <button class="btn sm" id="pk-pause" style="display:none">‖</button>
     <button class="btn sm" id="pk-clear" style="display:none">очистить</button>
   </div>
   <div id="tr-flows" class="card"><div class="tw tall" id="tr-ftbl"></div></div>

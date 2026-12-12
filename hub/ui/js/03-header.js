@@ -7,6 +7,6 @@ function renderHeader(){
   $('#hstats').innerHTML = `<span>серверов <b>${sv.length}</b></span><span>на связи <b class="${on.length < sv.length ? 'warn' : 'ok'}">${on.length}</b></span>${al ? `<span>проблемы <b class="warn">${al}</b></span>` : ''}<span class="in">↓ <b>${fBit(rx)}</b></span><span class="out">↑ <b>${fBit(tx)}</b></span>`;
   const outd = sv.filter(s => s.outdated && s.state === 'online');
   $('#updAll').style.display = outd.length ? '' : 'none';
-  $('#updAll').textContent = `⟳ обновить агентов (${outd.length}) до ${f.agentVersion}`;
+  $('#updAll').textContent = `↻ обновить агентов (${outd.length}) до ${f.agentVersion}`;
   document.title = `servstat · ${on.length}/${sv.length}` + (al ? ` · ⚠${al}` : '');
 }

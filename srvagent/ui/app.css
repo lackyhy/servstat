@@ -220,3 +220,10 @@ pre.hex{margin:0;padding:10px;background:var(--code);border:1px solid var(--line
 .aud{font:12px var(--mono);color:var(--mute);margin-top:2px;word-break:break-word}
 .auh{font-size:12px;color:var(--mute);margin-top:3px}
 .auok{margin-top:8px}.auok summary{cursor:pointer;padding:4px 0;font-size:12px}
+
+/* iOS: в системном шрифте нет многих значков (⋯ ◷ ▤ ↝ ⊞), а system-ui на iOS сразу рисует «?» вместо поиска
+   в следующих шрифтах — берём значки из Menlo, буквы остаются системными */
+@supports (-webkit-touch-callout:none){
+  @font-face{font-family:"ss-sym";src:local("Menlo-Regular"),local("Menlo");unicode-range:U+2190-23FF,U+2460-27BF,U+2900-2BFF}
+  :root{--sans:"ss-sym",system-ui,-apple-system,sans-serif;--mono:"ss-sym",ui-monospace,Menlo,monospace}
+}

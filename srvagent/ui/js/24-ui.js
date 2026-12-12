@@ -30,7 +30,7 @@ for (const sel of ['#po-seg', '#tr-seg', '#sv-seg', '#lg-seg', '#ct-seg']){
 setSeg('#tr-seg', S.trSub);
 setSeg('#ov-rng', S.ovRange);
 ['#pr-q', '#pr-k', '#pr-net', '#pr-tree', '#ct-q', '#ct-grp', '#po-proto', '#po-state', '#po-q', '#po-pub', '#sv-q', '#sv-orig'].forEach(s => $(s).addEventListener('input', () => render()));
-function togglePause(){ S.paused = !S.paused; $('#pauseBtn').textContent = S.paused ? '▶ продолжить' : '⏸ пауза'; $('#pauseBtn').classList.toggle('on', S.paused); if (!S.paused) refreshNow() }
+function togglePause(){ S.paused = !S.paused; $('#pauseBtn').textContent = S.paused ? '▶ продолжить' : '‖ пауза'; $('#pauseBtn').classList.toggle('on', S.paused); if (!S.paused) refreshNow() }
 $('#pauseBtn').onclick = togglePause;
 $('#privBtn').onclick = () => { const on = !document.body.classList.contains('showpriv'); document.body.classList.toggle('showpriv', on); try { localStorage.setItem('hub.showPriv', JSON.stringify(on)) } catch {} };
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab) });

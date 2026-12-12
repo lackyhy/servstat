@@ -27,7 +27,7 @@ function renderXUI(){
       <div class="mute" style="font-size:12px;margin-bottom:10px">Применяется через <code>x-ui setting</code> и перезапуск x-ui. После смены порта или пути откройте панель по новому адресу; новый порт должен быть открыт в файрволе.</div>
       <div class="xf">
         <label for="xu-port">Порт</label><div class="ctl"><input type="number" id="xu-port" min="1" max="65535" placeholder="${esc(st.webPort || '')}"></div><button class="btn" data-xus="port">Сменить</button>
-        <label for="xu-path">Путь</label><div class="ctl"><div class="ig"><input type="text" id="xu-path" placeholder="/новый-путь/" spellcheck="false"><button id="xu-genpath" title="случайный путь">⟳</button></div></div><button class="btn" data-xus="path">Сменить</button>
+        <label for="xu-path">Путь</label><div class="ctl"><div class="ig"><input type="text" id="xu-path" placeholder="/новый-путь/" spellcheck="false"><button id="xu-genpath" title="случайный путь">↻</button></div></div><button class="btn" data-xus="path">Сменить</button>
         <label for="xu-user">Логин и пароль</label><div class="ctl"><input type="text" id="xu-user" placeholder="новый логин" autocomplete="off" spellcheck="false"><input type="password" id="xu-pass" placeholder="пароль, от 8 символов" autocomplete="new-password"></div><button class="btn" data-xus="cred">Сменить</button>
         ${st.twoFactorEnable === 'true' ? '<label>2FA</label><div class="ctl mute" style="font-size:12px">включена</div><button class="btn danger" data-xus="2fa">Сбросить</button>' : ''}
       </div>

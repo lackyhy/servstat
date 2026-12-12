@@ -32,7 +32,7 @@ $('#cap-btn').onclick = async () => {
 $('#cap-if').onchange = async e => { try { await post('api/capture', {iface: e.target.value}); toast('интерфейс: ' + (e.target.value || 'все')); refreshNow() } catch (er) { toast(er.message, true) } };
 $('#tr-sort').value = store.get('trSort', 'rate');
 $('#tr-sort').onchange = () => { store.set('trSort', $('#tr-sort').value); refreshNow() };
-$('#pk-pause').onclick = () => { S.pk.paused = !S.pk.paused; $('#pk-pause').textContent = S.pk.paused ? '▶' : '⏸'; $('#pk-pause').classList.toggle('on', S.pk.paused) };
+$('#pk-pause').onclick = () => { S.pk.paused = !S.pk.paused; $('#pk-pause').textContent = S.pk.paused ? '▶' : '‖'; $('#pk-pause').classList.toggle('on', S.pk.paused) };
 $('#pk-clear').onclick = () => { S.pk.rows = []; renderPkts() };
 
 function renderTraffic(){
@@ -79,7 +79,7 @@ function renderTraffic(){
   $('#pk-pause').style.display = $('#pk-clear').style.display = sub === 'pkts' ? '' : 'none';
   if (sub === 'flows') renderFlows(); else if (sub === 'top') renderTop(); else renderPkts();
 }
-const dirIcon = d => d === 'in' ? '<span class="in" title="входящее подключение">⇠ in</span>' : d === 'out' ? '<span class="out" title="исходящее подключение">⇢ out</span>' : '<span class="lo">⟲ lo</span>';
+const dirIcon = d => d === 'in' ? '<span class="in" title="входящее подключение">⇠ in</span>' : d === 'out' ? '<span class="out" title="исходящее подключение">⇢ out</span>' : '<span class="lo">↺ lo</span>';
 function renderFlows(){
   const f = S.flows; if (!f) return;
   $('#tr-n').textContent = `показано ${f.flows.length} · совпало ${f.matched} · всего ${f.total}`;
@@ -119,7 +119,7 @@ function renderPkts(){
   let h = '<table><thead><tr><th>Время</th><th>If</th><th></th><th>Прото</th><th>Источник</th><th></th><th>Назначение</th><th class="n">Длина</th><th>Инфо</th><th>Домен</th><th>Процесс</th></tr></thead><tbody>';
   for (let i = rows.length - 1; i >= 0; i--){
     const p = rows[i], d = p.dir;
-    h += `<tr class="click" data-seq="${p.seq}"><td class="mute">${fT(p.ts)}.${String(p.ts % 1000).padStart(3, '0')}</td><td class="mute">${esc(p.if)}</td><td class="${d === 'in' ? 'in' : d === 'out' ? 'out' : 'lo'}">${d === 'in' ? '←' : d === 'out' ? '→' : '⟲'}</td><td>${esc(p.proto)}</td><td>${fhost(p.src, p.sp, p.proto)}</td><td class="dim">›</td><td>${fhost(p.dst, p.dp, p.proto)}</td><td class="n">${p.len}</td><td class="mute">${esc(p.info)}</td><td>${p.domain ? fx('sni ' + p.domain, esc(p.domain)) : ''}</td><td>${p.proc ? fx('proc ' + p.proc, esc(p.proc)) : ''}</td></tr>`;
+    h += `<tr class="click" data-seq="${p.seq}"><td class="mute">${fT(p.ts)}.${String(p.ts % 1000).padStart(3, '0')}</td><td class="mute">${esc(p.if)}</td><td class="${d === 'in' ? 'in' : d === 'out' ? 'out' : 'lo'}">${d === 'in' ? '←' : d === 'out' ? '→' : '↺'}</td><td>${esc(p.proto)}</td><td>${fhost(p.src, p.sp, p.proto)}</td><td class="dim">›</td><td>${fhost(p.dst, p.dp, p.proto)}</td><td class="n">${p.len}</td><td class="mute">${esc(p.info)}</td><td>${p.domain ? fx('sni ' + p.domain, esc(p.domain)) : ''}</td><td>${p.proc ? fx('proc ' + p.proc, esc(p.proc)) : ''}</td></tr>`;
   }
   $('#tr-ptbl').innerHTML = h + '</tbody></table>';
 }

@@ -60,7 +60,7 @@ function card(s){
   if (on || s.stale) acts.push(`<a class="btn sm pri" href="#/s/${s.id}">Открыть</a>`, `<a class="btn sm" href="#/s/${s.id}/traffic">Трафик</a>`, `<a class="btn sm" href="#/s/${s.id}/procs">Процессы</a>`);
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);
   if (s.state === 'error' || s.state === 'noagent') acts.push(`<button class="btn sm" onclick="reconnect('${s.id}')">Переподключить</button>`, `<button class="btn sm" onclick="openLog('${s.id}')">Подробный лог</button>`);
-  if (s.outdated && on) acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">⟳ обновить агента ${esc(x.version)} → ${esc(S.fleet.agentVersion)}</button>`);
+  if (s.outdated && on) acts.push(`<button class="btn sm warn" onclick="install('${s.id}')">↻ обновить агента ${esc(x.version)} → ${esc(S.fleet.agentVersion)}</button>`);
   return `<div class="${cls}">
     <div class="hd"><span class="dot ${s.state}" title="${esc(STATE[s.state])}"></span>
       <div style="min-width:0;flex:1"><div class="nm" onclick="location.hash='#/s/${s.id}'">${esc(s.name)}</div><div class="sub">${sub}</div>${s.sum?.ips?.length ? `<div class="ips">${ipChips(s)}${eyeBtn()}</div>` : ''}${s.sum?.domains?.length ? `<div class="ips">${domChips(s, 4)}</div>` : ''}</div>
@@ -81,7 +81,7 @@ function trafficLine(s){
   const t = s.traffic; if (!t) return '';
   const mode = {sum: '', out: ' (исходящий)', in: ' (входящий)', max: ' (большее)'}[t.mode] || '';
   const per = `период ${fD(t.start)}–${fD(t.end)}${t.partial ? `, учёт с ${fD(t.partial)}` : ''}`;
-  if (!t.limit) return `<div class="tr"><span>трафик${mode}: <b>${fGB(t.used)}</b> за период · сегодня ${fGB(t.today)} · прогноз ${fGB(t.projected)} <span class="dim" title="${per}">ⓘ</span></span></div>`;
+  if (!t.limit) return `<div class="tr"><span>трафик${mode}: <b>${fGB(t.used)}</b> за период · сегодня ${fGB(t.today)} · прогноз ${fGB(t.projected)} <span class="dim" title="${per}">?</span></span></div>`;
   const pct = Math.min(100, t.pct), cls = t.pct >= 90 ? 'b' : t.runsOut ? 'w' : '';
   const sd = new Date(t.start), ed = new Date(t.end), elapsed = Math.min(100, (Date.now() - sd) / (ed - sd) * 100);
   return `<div class="tr" title="${per}; прогноз на конец периода ${fGB(t.projected)}; метка — сколько периода прошло">
@@ -97,13 +97,13 @@ function pingInline(s){
 
 function menuItems(s){
   return `<button onclick="openEdit('${s.id}')">✎ Изменить</button>
-    <button onclick="openBackups('${s.id}')">⛁ Бэкапы конфигов</button>
-    <button onclick="openPing('${s.id}')">∿ Пинг и потери</button>
+    <button onclick="openBackups('${s.id}')">▤ Бэкапы конфигов</button>
+    <button onclick="openPing('${s.id}')">≈ Пинг и потери</button>
     <button onclick="shareSrv('${s.id}')">⇪ Поделиться конфигом</button>
     <button onclick="reconnect('${s.id}')">↻ Переподключить туннель</button>
     <button onclick="openLog('${s.id}')">≡ Лог подключения</button>
-    <button onclick="install('${s.id}')">⟳ Установить / обновить агента</button>
-    <button onclick="toggleDisabled('${s.id}')">${s.disabled ? '▶ Включить мониторинг' : '⏸ Отключить мониторинг'}</button>
+    <button onclick="install('${s.id}')">↻ Установить / обновить агента</button>
+    <button onclick="toggleDisabled('${s.id}')">${s.disabled ? '▶ Включить мониторинг' : '‖ Отключить мониторинг'}</button>
     <hr>
     <button onclick="removeSrv('${s.id}', true)" class="bad">✕ Удалить агента с сервера и убрать</button>
     <button onclick="removeSrv('${s.id}', false)">− Убрать из списка (агент останется)</button>`;

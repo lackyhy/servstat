@@ -1,7 +1,7 @@
 // ---------- хронология событий ----------
 const EV_KINDS = {all: 'все', link: 'связь', reboot: 'перезагрузки', service: 'сервисы', agent: 'агент', cmd: 'команды', change: 'изменения', notify: 'уведомления', ssh: 'безопасность'};
 const EV_GROUP = {disk: 'service', tunnel: 'link', backup: 'change', f2b: 'ssh', audit: 'ssh'};
-const EV_ICON = {link: '⇄', reboot: '⟲', service: '◉', agent: '⇡', cmd: '›_', change: 'Δ', backup: '⛁', notify: '✉', ssh: '⚿', f2b: '⚿', disk: '▤', tunnel: '↝', audit: '⚑'};
+const EV_ICON = {link: '⇄', reboot: '↺', service: '◉', agent: '⇡', cmd: '›_', change: 'Δ', backup: '▤', notify: '✉', ssh: '⌘', f2b: '⌘', disk: '▤', tunnel: '↝', audit: '⚑'};
 const evState = {id: null, kind: 'all', list: [], t: null};
 function openEvents(id){
   S.menuOpen = null; $$('.menu.on').forEach(m => m.classList.remove('on'));

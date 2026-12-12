@@ -170,3 +170,9 @@ func TestKeyFingerprint(t *testing.T) {
 		t.Fatal("комментарий")
 	}
 }
+
+func TestSSHNorm(t *testing.T) {
+	if sshNorm("without-password") != sshNorm("prohibit-password") || sshNorm("No") != "no" {
+		t.Fatal("sshNorm")
+	}
+}

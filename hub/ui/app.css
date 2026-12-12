@@ -312,3 +312,10 @@ body.showpriv .eye .off{display:none}
 .mself{background:repeating-linear-gradient(45deg,transparent 0 5px,var(--line) 5px 6px)}
 .mtbl.det td{text-align:left;font-family:var(--mono)}
 .mesh-h,#ms-det .sec{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:4px 0 8px}
+
+/* iOS: в системном шрифте нет многих значков (⋯ ◷ ▤ ↝ ⊞), а system-ui на iOS сразу рисует «?» вместо поиска
+   в следующих шрифтах — берём значки из Menlo, буквы остаются системными */
+@supports (-webkit-touch-callout:none){
+  @font-face{font-family:"ss-sym";src:local("Menlo-Regular"),local("Menlo");unicode-range:U+2190-23FF,U+2460-27BF,U+2900-2BFF}
+  :root{--sans:"ss-sym",system-ui,-apple-system,sans-serif;--mono:"ss-sym",ui-monospace,Menlo,monospace}
+}

@@ -18,7 +18,7 @@ function renderContainers(){
     kpi('Образы', dk.images, '<span class="f" id="ct-img2">показать</span>');
   $('#ct-n').textContent = `${rows.length} из ${all.length}`;
   const act = (c, a, icon, title) => `<button class="ibtn" data-cid="${esc(c.id)}" data-cname="${esc(c.name)}" data-cact="${a}" title="${title}">${icon}</button>`;
-  const acts = c => c.state === 'running' ? act(c, 'restart', '↻', 'перезапустить') + act(c, 'stop', '■', 'остановить') + act(c, 'pause', '⏸', 'пауза')
+  const acts = c => c.state === 'running' ? act(c, 'restart', '↻', 'перезапустить') + act(c, 'stop', '■', 'остановить') + act(c, 'pause', '‖', 'пауза')
     : c.state === 'paused' ? act(c, 'unpause', '▶', 'продолжить') + act(c, 'stop', '■', 'остановить') : act(c, 'start', '▶', 'запустить') + act(c, 'remove', '✕', 'удалить');
   const tr = c => `<tr class="click" data-cid="${esc(c.id)}">
     <td><span class="dot ${c.state}"></span><b>${esc(c.name)}</b>${c.service && c.service !== c.name ? ` <span class="dim">${esc(c.service)}</span>` : ''}</td>

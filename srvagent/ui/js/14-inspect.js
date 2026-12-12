@@ -27,7 +27,7 @@ function pktRows(list){
   let h = '<table><thead><tr><th>Время</th><th></th><th>Источник</th><th>Назначение</th><th class="n">Длина</th><th>Инфо</th></tr></thead><tbody>';
   for (let i = list.length - 1; i >= 0; i--){
     const p = list[i];
-    h += `<tr class="click" data-seq="${p.seq}"><td class="mute">${fT(p.ts)}.${String(p.ts % 1000).padStart(3, '0')}</td><td class="${p.dir === 'in' ? 'in' : p.dir === 'out' ? 'out' : 'lo'}">${p.dir === 'in' ? '←' : p.dir === 'out' ? '→' : '⟲'}</td><td>${esc(hp(p.src, p.sp))}</td><td>${esc(hp(p.dst, p.dp))}</td><td class="n">${p.len}</td><td class="mute">${esc(p.info)}</td></tr>`;
+    h += `<tr class="click" data-seq="${p.seq}"><td class="mute">${fT(p.ts)}.${String(p.ts % 1000).padStart(3, '0')}</td><td class="${p.dir === 'in' ? 'in' : p.dir === 'out' ? 'out' : 'lo'}">${p.dir === 'in' ? '←' : p.dir === 'out' ? '→' : '↺'}</td><td>${esc(hp(p.src, p.sp))}</td><td>${esc(hp(p.dst, p.dp))}</td><td class="n">${p.len}</td><td class="mute">${esc(p.info)}</td></tr>`;
   }
   return h + '</tbody></table>';
 }
@@ -60,7 +60,7 @@ async function openPacket(seq){
   const lay = d.layers.map((l, i) => `<details class="lay" data-key="lay:${esc(l.name)}" ${det('lay:' + l.name, i === 0 || i >= d.layers.length - 2)}><summary>${esc(l.name)}</summary>${kvl(l.fields.map(([k, v]) => [esc(k), esc(v)]))}</details>`).join('');
   $('#dr-b').innerHTML = `
     <div class="tools">${d.flowKey ? `<button class="btn sm pri" data-flow="${esc(d.flowKey)}">открыть поток</button>` : ''}${p.src ? `<button class="btn sm" data-f="host ${esc(p.src)}">фильтр: ${esc(p.src)}</button><button class="btn sm" data-f="host ${esc(p.dst)}">фильтр: ${esc(p.dst)}</button>` : ''}</div>
-    ${kvl([['Направление', p.dir === 'in' ? '<span class="in">← входящий</span>' : p.dir === 'out' ? '<span class="out">→ исходящий</span>' : '<span class="lo">⟲ loopback</span>'], ['Интерфейс', esc(p.if)],
+    ${kvl([['Направление', p.dir === 'in' ? '<span class="in">← входящий</span>' : p.dir === 'out' ? '<span class="out">→ исходящий</span>' : '<span class="lo">↺ loopback</span>'], ['Интерфейс', esc(p.if)],
       ['Откуда → куда', `${esc(hp(p.src, p.sp))} → ${esc(hp(p.dst, p.dp))}`], ['Длина в сети', p.len + ' Б'], ['Кратко', esc(p.info)], ['Домен потока', esc(p.domain)], ['Процесс', esc(p.proc)]])}
     <div class="sec">Заголовки по слоям</div>${lay}
     ${d.app ? '<div class="sec">Приложение (по началу потока)</div>' + appKV(d.app) : ''}

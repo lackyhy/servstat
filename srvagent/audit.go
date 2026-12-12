@@ -492,7 +492,7 @@ func sshSet(j *Job, kv map[string]string) error {
 	}
 	eff := sshdT()
 	for k, v := range kv {
-		if got := eff[strings.ToLower(k)]; got != strings.ToLower(v) {
+		if got := eff[strings.ToLower(k)]; sshNorm(got) != sshNorm(v) {
 			restore()
 			return fmt.Errorf("%s остаётся %q — значение задано в sshd_config раньше Include; вернул как было, поменяйте вручную", k, got)
 		}
@@ -546,7 +546,8 @@ func AuditFix(id string) (*Job, error) {
 			if err := apt(pk...); err != nil {
 				return err
 			}
-			conf := "[sshd]\nenabled = true\nport = " + port + "\nmaxretry = 5\nbantime = 1h\nfindtime = 10m\n"
+			// journalmatch по имени процесса: в Ubuntu юнит называется ssh.service, а стандартный фильтр ищет sshd.service
+			conf := "[sshd]\nenabled = true\nport = " + port + "\nmaxretry = 5\nbantime = 1h\nfindtime = 10m\njournalmatch = _COMM=sshd _COMM=sshd-session\n"
 			if _, err := os.Stat("/var/log/auth.log"); err != nil {
 				conf += "backend = systemd\n" // журнал только в journald
 			}
@@ -562,6 +563,14 @@ func AuditFix(id string) (*Job, error) {
 			time.Sleep(2 * time.Second)
 			return runJobCmd(j, 20*time.Second, "fail2ban-client", "status", "sshd")
 		case "updates-security":
+			// отдельным юнитом systemd: если обновление перезапустит самого агента (needrestart),
+			// установка не оборвётся посреди dpkg
+			script := "apt-get update -q; unattended-upgrade -v"
+			if _, err := exec.LookPath("systemd-run"); err == nil {
+				j.Log("$ systemd-run … " + script)
+				return runJobCmdEnv(j, 40*time.Minute, nil, "systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--unit=servstat-secupd",
+					"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=NEEDRESTART_SUSPEND=1", "sh", "-c", script)
+			}
 			runJobCmdEnv(j, 5*time.Minute, nil, "apt-get", "update", "-q")
 			return runJobCmdEnv(j, 30*time.Minute, []string{"DEBIAN_FRONTEND=noninteractive"}, "unattended-upgrade", "-v")
 		case "auto-updates":
@@ -583,13 +592,34 @@ func AuditFix(id string) (*Job, error) {
 		case "ntp":
 			return runJobCmd(j, 30*time.Second, "timedatectl", "set-ntp", "true")
 		case "syncookies":
-			if err := runJobCmd(j, 10*time.Second, "sysctl", "-w", "net.ipv4.tcp_syncookies=1"); err != nil {
-				return err
+			// скрипты «включить BBR» часто дописывают tcp_syncookies = 0 в /etc/sysctl.conf, а он читается
+			// последним — правим сами строки (с копией), иначе после перезагрузки защита снова выключится
+			re := regexp.MustCompile(`(?m)^(\s*net\.ipv4\.tcp_syncookies\s*=\s*)0\s*$`)
+			files, _ := filepath.Glob("/etc/sysctl.d/*.conf")
+			for _, f := range append([]string{"/etc/sysctl.conf"}, files...) {
+				b, err := os.ReadFile(f)
+				if err != nil || !re.Match(b) {
+					continue
+				}
+				os.WriteFile(f+".bak-servstat", b, 0o644)
+				if err := os.WriteFile(f, re.ReplaceAll(b, []byte("${1}1")), 0o644); err != nil {
+					return err
+				}
+				j.Logf("✓ %s: tcp_syncookies = 0 → 1 (копия %s.bak-servstat)", f, f)
 			}
-			return os.WriteFile("/etc/sysctl.d/99-servstat.conf", []byte("net.ipv4.tcp_syncookies = 1\n"), 0o644)
+			return runJobCmd(j, 10*time.Second, "sysctl", "-w", "net.ipv4.tcp_syncookies=1")
 		}
 		return nil
 	}), nil
 }
 
 func sortedStr(l []string) []string { sort.Strings(l); return l }
+
+// sshNorm — одинаковые значения под разными именами (старый OpenSSH печатает without-password)
+func sshNorm(v string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "without-password" {
+		return "prohibit-password"
+	}
+	return v
+}
