@@ -14,6 +14,7 @@ struct ServstatApp: App {
             RootView()
                 .environmentObject(state)
                 .preferredColorScheme(.dark)
+                .onOpenURL { state.applyLink($0) }
         }
         .onChange(of: phase) { p in
             switch p {
@@ -31,6 +32,7 @@ final class AppState: ObservableObject {
     @Published var password: String { didSet { Keychain.set(password, for: "password") } }
     @Published var trustSelfSigned: Bool { didSet { UserDefaults.standard.set(trustSelfSigned, forKey: "trustSelfSigned") } }
     @Published var faceID: Bool { didSet { UserDefaults.standard.set(faceID, forKey: "faceID") } }
+    @Published var certPin: String { didSet { UserDefaults.standard.set(certPin, forKey: "certPin") } } // SHA-256 сертификата хаба
     @Published var locked = false
     @Published var notice: String?
     @Published var showSettings = false
@@ -46,6 +48,7 @@ final class AppState: ObservableObject {
         password = Keychain.get("password") ?? ""
         trustSelfSigned = d.bool(forKey: "trustSelfSigned")
         faceID = d.bool(forKey: "faceID")
+        certPin = d.string(forKey: "certPin") ?? ""
         // защита от зацикливания: если прошлый запуск упал во время Face ID (например, в LiveContainer
         // нет разрешения на Face ID), выключаем блокировку и сообщаем об этом
         if d.bool(forKey: "faceIDAttempt") {

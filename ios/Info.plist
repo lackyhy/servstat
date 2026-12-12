@@ -34,6 +34,9 @@
 	<key>UIUserInterfaceStyle</key><string>Dark</string>
 	<key>UIStatusBarStyle</key><string>UIStatusBarStyleLightContent</string>
 	<key>NSFaceIDUsageDescription</key><string>Блокировка servstat по Face ID</string>
+	<key>NSCameraUsageDescription</key><string>Сканировать QR-код хаба для подключения</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>app.servstat.client</string><key>CFBundleURLSchemes</key><array><string>servstat</string></array></dict></array>
 	<key>NSLocalNetworkUsageDescription</key><string>Подключение к хабу servstat в локальной сети</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>

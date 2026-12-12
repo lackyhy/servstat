@@ -154,7 +154,17 @@ struct WebView: UIViewRepresentable {
             let space = challenge.protectionSpace
             switch space.authenticationMethod {
             case NSURLAuthenticationMethodServerTrust:
-                if parent.state.trustSelfSigned, space.host == parent.url.host, let t = space.serverTrust {
+                let pin = parent.state.certPin
+                if space.host == parent.url.host, let t = space.serverTrust, !pin.isEmpty {
+                    if certSHA256(t) == pin {
+                        completionHandler(.useCredential, URLCredential(trust: t))
+                    } else {
+                        completionHandler(.cancelAuthenticationChallenge, nil)
+                        DispatchQueue.main.async {
+                            self.parent.error = "Сертификат хаба не совпадает с запомненным. Если хаб переустановили — отсканируйте новый QR-код в настройках приложения; иначе кто-то в сети подменяет хаб."
+                        }
+                    }
+                } else if parent.state.trustSelfSigned, space.host == parent.url.host, let t = space.serverTrust {
                     completionHandler(.useCredential, URLCredential(trust: t))
                 } else {
                     completionHandler(.performDefaultHandling, nil)

@@ -148,7 +148,7 @@ func (a *API) routes(mux *http.ServeMux) {
 		dir := filepath.Dir(a.m.pidFile)
 		writeJSON(w, map[string]any{"settings": getHubSettings(), "info": map[string]any{
 			"hubVersion": hubVersion, "agentVersion": agentVersion(), "ui": ui.hash, "dataDir": dir,
-			"servers": filepath.Join(dir, "servers.json"), "os": runtime.GOOS + "/" + runtime.GOARCH}})
+			"servers": filepath.Join(dir, "servers.json"), "os": runtime.GOOS + "/" + runtime.GOARCH, "viaLAN": fromLAN(r)}})
 	})
 	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var s HubSettings

@@ -19,7 +19,7 @@ import (
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "1.0.17"
+const hubVersion = "1.0.18"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")
@@ -84,6 +84,8 @@ func main() {
 	mux := http.NewServeMux()
 	serveUI(mux)
 	(&API{m: mgr}).routes(mux)
+	(&API{m: mgr}).lanRoutes(mux)
+	initLAN(dir, mux)
 
 	log.Printf("servstat hub %s (агент %s): http://%s, данные: %s", hubVersion, agentVersion(), *listen, dir)
 	srv := &http.Server{Addr: *listen, Handler: guard(mux, loopback), ReadHeaderTimeout: 10 * time.Second}
