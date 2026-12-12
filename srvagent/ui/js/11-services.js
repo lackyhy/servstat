@@ -23,8 +23,19 @@ async function openService(unit){
   drawer(unit, '<div class="empty">загрузка…</div>');
   const btn = (a, cls) => `<button class="btn sm ${cls || ''}" data-act="${a}">${a}</button>`;
   let d; try { d = await api('api/service?unit=' + encodeURIComponent(unit)) } catch (e) { $('#dr-b').innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
-  $('#dr-b').innerHTML = `<div class="tools">${btn('restart', 'pri')}${btn('reload')}${btn('stop', 'danger')}${btn('start')}${btn('enable')}${btn('disable')}<span class="sp"></span><button class="btn sm" id="sv-logs">логи →</button></div><pre class="log">${hlLog(d.status)}</pre>`;
+  $('#dr-b').innerHTML = `<div class="tools">${btn('restart', 'pri')}${btn('reload')}${btn('stop', 'danger')}${btn('start')}${btn('enable')}${btn('disable')}<span class="sp"></span><button class="btn sm danger" id="sv-rm" title="остановить, убрать из автозапуска и переложить unit-файл в /var/lib/srvagent/removed-units (можно вернуть)">удалить сервис</button><button class="btn sm" id="sv-logs">логи →</button></div><pre class="log">${hlLog(d.status)}</pre>`;
   $('#sv-logs').onclick = () => { closeDrawer(); setSeg('#lg-seg', 'journal'); $('#lg-unit').value = unit; setTab('logs'); loadLogs() };
+  $('#sv-rm').onclick = async () => {
+    const s = S.services.find(x => x.unit === unit) || {};
+    const pkg = s.pkg ? `\n\nЮнит из пакета ${s.pkg} — агент его не удалит, удаляйте пакетом.` : '';
+    if (!await ask(`Удалить сервис ${unit}?\n\nОн будет остановлен и убран из автозапуска, unit-файл переложен в /var/lib/srvagent/removed-units (оттуда можно вернуть). Программа и её данные остаются на диске.${pkg}`)) return;
+    try {
+      const r = await post('api/service', {unit, action: 'remove'});
+      drawer(unit + ' — удалён', `<pre class="log">${esc(r.output || 'готово')}</pre>`);
+      toast(`${unit}: удалён`);
+      if (typeof loadServices === 'function') loadServices();
+    } catch (e) { toast(e.message, true) }
+  };
   $$('[data-act]', $('#dr-b')).forEach(b => b.onclick = async () => {
     const a = b.dataset.act;
     const danger = /ssh/.test(unit) && (a === 'stop' || a === 'disable') ? '\n\nВНИМАНИЕ: это SSH — можно потерять доступ к серверу!' : '';

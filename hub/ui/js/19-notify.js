@@ -1,5 +1,14 @@
 // ---------- меню «⋯» в шапке ----------
-$('#hmenuBtn').onclick = e => { e.stopPropagation(); $('#hmenu').classList.toggle('on') };
+$('#hmenuBtn').onclick = e => { e.stopPropagation(); $('#hmenu').classList.toggle('on'); menuFit($('#hmenu')) };
+// меню целиком в окне: не уходит за левый или правый край (в узком окне кнопка «⋯» бывает слева)
+function menuFit(m){
+  if (!m.classList.contains('on')) return;
+  m.style.left = m.style.right = '';
+  const pad = 8, pr = m.offsetParent.getBoundingClientRect();
+  if (m.getBoundingClientRect().left < pad){ m.style.right = 'auto'; m.style.left = (pad - pr.left) + 'px' }
+  if (m.getBoundingClientRect().right > window.innerWidth - pad){ m.style.left = 'auto'; m.style.right = (pr.right - window.innerWidth + pad) + 'px' }
+}
+window.addEventListener('resize', () => menuFit($('#hmenu')));
 document.addEventListener('click', e => { if (!e.target.closest('#hmenu')) $('#hmenu').classList.remove('on') });
 $('#hmenu').addEventListener('click', () => setTimeout(() => $('#hmenu').classList.remove('on'), 0));
 

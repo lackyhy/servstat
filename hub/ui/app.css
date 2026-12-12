@@ -340,7 +340,7 @@ body.showpriv .eye .off{display:none}
   .btn.sm{min-height:30px;padding:4px 10px}
   /* шапка: только название и сводка, всё остальное — в нижней панели и в «Ещё» */
   .bar{gap:8px;padding:8px 12px;min-height:44px;flex-wrap:nowrap;padding-top:calc(8px + env(safe-area-inset-top,0px))}
-  .bar>#gq,.bar>a.btn,.bar>#privBtn,.bar>#notifyBtn,.bar>.hmenu,.bar>#addBtn,.bar>#updAll{display:none!important}
+  .bar>#gq,.bar>a.btn,.bar>#privBtn,.bar>#notifyBtn,.bar>.hmenu,.bar>#addBtn,.bar>#updAll,.bar>[data-pin]{display:none!important}
   .hstats{gap:10px;font-size:12px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
   .hstats span:first-child{display:none}
   /* нижняя панель */
@@ -652,3 +652,23 @@ details.auth[open]>summary::before{content:"▾ "}
 @media (max-width:700px){.up-r{grid-template-columns:1fr 64px;row-gap:4px}.up-bars{grid-column:1/-1;grid-row:2}}
 .ms-ips{display:flex;flex-direction:column;gap:3px;margin:0 0 8px;font-size:12.5px}
 .ms-ips .ok{color:var(--ok)}.ms-ips .warn{color:var(--warn)}.ms-ips .bad{color:var(--bad);font-weight:600}
+
+/* закрепление в шапке */
+.bar>[data-pin] .pt,.bar>[data-pin] .pi{display:none}
+.bar>[data-pin]:not(.icon) .pi{display:none}
+#hmenu [data-pin] .ps{display:none}
+#hmenu [data-pin]{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:5px;cursor:pointer;color:var(--text);text-decoration:none;font:inherit}
+#hmenu [data-pin]:hover{background:var(--line)}
+#hmenu [data-pin] svg{width:14px;height:14px;flex:none}
+#hmenu [data-pin] svg.on,#hmenu [data-pin] svg.off{display:none}
+#hmenu [data-pin] .pi{width:16px;text-align:center;color:var(--mute);flex:none}
+#hmenu [data-pin] .pt{flex:1}
+#hmenu [data-pin] .ndot{position:static}
+.pinx{font-size:11px;color:var(--mute);padding:2px 6px;border:1px solid var(--line2);border-radius:4px;cursor:pointer;white-space:nowrap;opacity:0;transition:opacity .1s}
+#hmenu [data-pin]:hover .pinx,.pinrow .pinx{opacity:1}
+.pinx:hover{color:var(--text);border-color:var(--acc)}
+.pinhd{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;padding:4px 10px 2px}
+.pinrow{display:flex;align-items:center;gap:6px;padding:4px 10px;font-size:12.5px}
+.pinrow>span:first-child{flex:1}
+.hmenu .menu{width:max-content;max-width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 80px);overflow-y:auto}
+#hmenu [data-pin] .pt,.pinrow>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

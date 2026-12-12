@@ -30,3 +30,23 @@ func TestDownSpans(t *testing.T) {
 		t.Fatalf("текущий простой: %v", sp)
 	}
 }
+
+// связность переживает перезапуск хаба: матрица, история потерь и отметки о тревогах
+func TestMeshPersist(t *testing.T) {
+	d := t.TempDir()
+	old := mesh
+	defer func() { mesh = old }()
+	mesh = &meshState{pairs: map[string]map[string]*meshPair{}, down: map[string]bool{}, tls: map[string]int64{}}
+	meshLoad(d)
+	mesh.T = 42
+	mesh.Targets = []meshTarget{{ID: "c", Name: "C", Ports: []meshPort{{Host: "10.0.0.3", Port: 443}}}}
+	mesh.pairs["a"] = map[string]*meshPair{"10.0.0.3:443": {Ms: 12, hist: []bool{true, false}, fails: 1, everOK: true, alerted: true}}
+	mesh.down["10.0.0.3:443"] = true
+	mesh.save()
+	mesh = &meshState{pairs: map[string]map[string]*meshPair{}, down: map[string]bool{}, tls: map[string]int64{}}
+	meshLoad(d)
+	p := mesh.pairs["a"]["10.0.0.3:443"]
+	if mesh.T != 42 || len(mesh.Targets) != 1 || p == nil || p.Ms != 12 || len(p.hist) != 2 || !p.alerted || !p.everOK || !mesh.down["10.0.0.3:443"] {
+		t.Fatalf("не восстановилось: %+v %+v", mesh, p)
+	}
+}

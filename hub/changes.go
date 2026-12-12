@@ -286,5 +286,5 @@ func someOf(l []string, n int) string {
 func agentTmpPort(k, v string) bool {
 	_, ps, _ := strings.Cut(k, "/")
 	n, _ := strconv.Atoi(ps)
-	return n >= 32768 && strings.HasPrefix(v, "srvagent")
+	return (n >= 32768 || n == speedPort) && strings.HasPrefix(v, "srvagent")
 }

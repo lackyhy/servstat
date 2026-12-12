@@ -284,6 +284,7 @@ func (m *Manager) Start() {
 	m.geo = newGeoStore(filepath.Dir(m.pidFile))
 	go m.geoLoop()
 	speeds = newSpeedStore(filepath.Dir(m.pidFile))
+	meshLoad(filepath.Dir(m.pidFile))
 	go m.speedLoop()
 	go m.sentinelLoop()
 	go m.notify.Loop()

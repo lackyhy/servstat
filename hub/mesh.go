@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -60,6 +61,7 @@ type meshState struct {
 	hubTun  bool                            // этот компьютер ходит через свой VPN (подключения «мгновенные») — его строка не прямой путь
 	tls     map[string]int64                // «host:port» отвечал на TLS (когда последний раз) — на нём обрыв TLS = блокировка
 	running bool
+	path    string // mesh.json — чтобы после перезапуска хаба матрица, история потерь и тревоги не начинались с нуля
 }
 
 var mesh = &meshState{pairs: map[string]map[string]*meshPair{}, down: map[string]bool{}, tls: map[string]int64{}}
@@ -482,6 +484,7 @@ func (m *Manager) meshApply(targets []meshTarget, res map[string]map[string]Prob
 	for k := range mesh.down {
 		downs[k] = owner[k].ID
 	}
+	mesh.save()
 	mesh.mu.Unlock()
 	for _, a := range alerts {
 		m.event(a.id, "mesh", a.level, a.text)
@@ -659,4 +662,78 @@ func hubV6() bool {
 	}
 	c.Close()
 	return true
+}
+
+// сохранённое состояние связности (mesh.json)
+type meshDiskPair struct {
+	Ms      float64 `json:"ms"`
+	Err     string  `json:"err,omitempty"`
+	Loss    float64 `json:"loss"`
+	N       int     `json:"n"`
+	Hist    []bool  `json:"hist,omitempty"`
+	Fails   int     `json:"fails,omitempty"`
+	FailAt  int64   `json:"failAt,omitempty"`
+	EverOK  bool    `json:"everOK,omitempty"`
+	Alerted bool    `json:"alerted,omitempty"`
+}
+
+type meshDisk struct {
+	T       int64                              `json:"t"`
+	Targets []meshTarget                       `json:"targets"`
+	Pairs   map[string]map[string]meshDiskPair `json:"pairs"`
+	Down    map[string]bool                    `json:"down,omitempty"`
+	HubTun  bool                               `json:"hubTun,omitempty"`
+	TLS     map[string]int64                   `json:"tls,omitempty"`
+}
+
+// save — под mesh.mu
+func (ms *meshState) save() {
+	if ms.path == "" {
+		return
+	}
+	d := meshDisk{T: ms.T, Targets: ms.Targets, Pairs: map[string]map[string]meshDiskPair{}, Down: ms.down, HubTun: ms.hubTun, TLS: ms.tls}
+	for src, pm := range ms.pairs {
+		o := map[string]meshDiskPair{}
+		for k, p := range pm {
+			o[k] = meshDiskPair{p.Ms, p.Err, p.Loss, p.N, p.hist, p.fails, p.failAt, p.everOK, p.alerted}
+		}
+		d.Pairs[src] = o
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		return
+	}
+	tmp := ms.path + ".tmp"
+	if os.WriteFile(tmp, b, 0o600) == nil {
+		os.Rename(tmp, ms.path)
+	}
+}
+
+// meshLoad — поднять связность с диска при запуске хаба
+func meshLoad(dir string) {
+	mesh.mu.Lock()
+	defer mesh.mu.Unlock()
+	mesh.path = filepath.Join(dir, "mesh.json")
+	b, err := os.ReadFile(mesh.path)
+	if err != nil {
+		return
+	}
+	var d meshDisk
+	if json.Unmarshal(b, &d) != nil {
+		return
+	}
+	mesh.T, mesh.Targets, mesh.hubTun = d.T, d.Targets, d.HubTun
+	if d.Down != nil {
+		mesh.down = d.Down
+	}
+	if d.TLS != nil {
+		mesh.tls = d.TLS
+	}
+	for src, pm := range d.Pairs {
+		o := map[string]*meshPair{}
+		for k, p := range pm {
+			o[k] = &meshPair{Ms: p.Ms, Err: p.Err, Loss: p.Loss, N: p.N, hist: p.Hist, fails: p.Fails, failAt: p.FailAt, everOK: p.EverOK, alerted: p.Alerted}
+		}
+		mesh.pairs[src] = o
+	}
 }

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const version = "1.0.20"
+const version = "1.0.22"
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9300", "адрес веб-интерфейса (держите на 127.0.0.1 и ходите через SSH-туннель)")

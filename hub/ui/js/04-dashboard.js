@@ -142,7 +142,7 @@ function renderTable(sv){
   };
   // прокрутку таблицы (вбок и вниз) не сбрасываем при обновлении; без изменений — не перерисовываем
   const prevTw = $('#list .card.tw'), sl = prevTw ? prevTw.scrollLeft : 0, st = prevTw ? prevTw.scrollTop : 0;
-  const th = (k, t, n) => `<th${n ? ' class="n"' : ''}${k ? ` data-sort="${k}" class="${n ? 'n ' : ''}srt${S.sort === k ? ' on' + (S.sortRev ? ' rev' : '') : ''}"` : ''}>${t}</th>`;
+  const th = (k, t, n) => { const c = [n && 'n', k && 'srt', k && S.sort === k && 'on', k && S.sort === k && S.sortRev && 'rev'].filter(Boolean).join(' '); return `<th${c ? ` class="${c}"` : ''}${k ? ` data-sort="${k}"` : ''}>${t}</th>` };
   const tblHtml = `<div class="card tw"><table><thead><tr>${th('name', 'Сервер')}<th>IP${eyeBtn()}</th>${th('cc', 'Страна')}${th('state', 'Состояние')}${th('cpu', 'CPU', 1)}${th('mem', 'RAM', 1)}${th('disk', 'Диск', 1)}${th('la', 'LA', 1)}${th('rx', '↓', 1)}${th('tx', '↑', 1)}${th('pub', 'Наружу', 1)}${th('traffic', 'Трафик', 1)}${th('ping', 'Пинг', 1)}${th('ssl', 'SSL', 1)}${th('up', 'Аптайм')}${th('os', 'ОС')}${th('ver', 'Агент')}${th('alerts', 'Проблемы')}</tr></thead><tbody>${sv.map(row).join('')}</tbody></table></div>`;
   if ($('#list').dataset.h === tblHtml && prevTw) return;
   $('#list').dataset.h = tblHtml;

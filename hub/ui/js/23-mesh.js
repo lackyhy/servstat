@@ -299,7 +299,7 @@ function spClosedNote(d){
   for (const row of Object.values(d.cells || {})) for (const [t, r] of Object.entries(row)) { cl[t] ??= true; if (!/^порт не открылся/.test(r.err || '')) cl[t] = false }
   const ids = Object.keys(cl).filter(t => cl[t]);
   if (!ids.length) return '';
-  return `<br><span class="mute">не принимают замер (${ids.map(t => esc(d.names?.[t] || t)).join(', ')}): файрвол сервера закрывает временный порт, который агент открывает на 40 секунд</span>`;
+  return `<br><span class="mute">не принимают замер (${ids.map(t => esc(d.names?.[t] || t)).join(', ')}): откройте на них входящий TCP-порт <b>9410</b> — агент слушает его только во время замера, до 40 секунд, и отдаёт данные только по одноразовому паролю</span>`;
 }
 
 // выбранный сервер: его строка и столбец подсвечены в матрице и в скорости; повторный клик — снять

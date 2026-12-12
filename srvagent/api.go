@@ -199,12 +199,13 @@ func (a *API) routes(mux *http.ServeMux) {
 		var q struct {
 			Token string `json:"token"`
 			Bytes int    `json:"bytes"`
+			Port  int    `json:"port"`
 		}
 		if err := readJSON(r, &q); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		port, err := SpeedServe(q.Token, q.Bytes)
+		port, err := SpeedServe(q.Token, q.Bytes, q.Port)
 		if err != nil {
 			writeErr(w, 409, err.Error())
 			return
@@ -623,6 +624,18 @@ func (a *API) serviceAction(w http.ResponseWriter, r *http.Request) {
 	}
 	switch req.Action {
 	case "start", "stop", "restart", "reload", "enable", "disable":
+	case "remove":
+		if !unitRe.MatchString(req.Unit) {
+			writeErr(w, 400, "неверное имя юнита")
+			return
+		}
+		out, err := svcRemove(req.Unit)
+		if err != nil {
+			writeErr(w, 409, strings.TrimSpace(out+"\n"+err.Error()))
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "output": out})
+		return
 	default:
 		writeErr(w, 400, "неизвестное действие")
 		return

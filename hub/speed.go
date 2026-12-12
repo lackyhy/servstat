@@ -205,7 +205,7 @@ func (m *Manager) SpeedRound() {
 			var r SpeedRes
 			if closed >= 3 && okN == 0 {
 				r.Err = speedClosed
-			} else if err := m.agentPost(dst.srv, "/api/speed/serve", map[string]any{"token": tok, "bytes": speedBytes}, &sv); err != nil {
+			} else if err := m.agentPost(dst.srv, "/api/speed/serve", map[string]any{"token": tok, "bytes": speedBytes, "port": speedPort}, &sv); err != nil {
 				r.Err = "приёмник: " + err.Error()
 			} else if src == "hub" {
 				r = hubFetch(dst.ip, sv.Port, tok)
@@ -271,3 +271,7 @@ func (m *Manager) speedLoop() {
 }
 
 const speedClosed = "порт не открылся — файрвол сервера или провайдер"
+
+// speedPort — постоянный порт замера скорости: откройте его во входящих в файрволе серверов (TCP).
+// Агент слушает его только во время замера (до 40 секунд) и отдаёт данные только с одноразовым паролем.
+const speedPort = 9410

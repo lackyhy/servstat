@@ -50,7 +50,7 @@ func speedCert() (*tls.Certificate, error) {
 }
 
 // SpeedServe — открыть временный порт, отдать bytes байт тому, кто пришлёт token, и закрыть.
-func SpeedServe(token string, bytes int) (int, error) {
+func SpeedServe(token string, bytes, want int) (int, error) {
 	if len(token) < 16 {
 		return 0, errors.New("короткий пароль")
 	}
@@ -70,7 +70,14 @@ func SpeedServe(token string, bytes int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	ln, err := tls.Listen("tcp", ":0", &tls.Config{Certificates: []tls.Certificate{*cert}})
+	tc := &tls.Config{Certificates: []tls.Certificate{*cert}}
+	var ln net.Listener
+	if want > 0 && want < 65536 { // постоянный порт, открытый в файрволе; занят чем-то другим — случайный
+		ln, err = tls.Listen("tcp", ":"+strconv.Itoa(want), tc)
+	}
+	if ln == nil {
+		ln, err = tls.Listen("tcp", ":0", tc)
+	}
 	if err != nil {
 		return 0, err
 	}
