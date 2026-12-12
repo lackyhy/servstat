@@ -16,6 +16,11 @@
 }
 :root[data-theme="light"] .btn.pri,:root[data-theme="light"] .seg button.on{color:#fff}
 *{box-sizing:border-box}
+/* страница никогда не прокручивается вбок: широкое (таблицы, терминал) прокручивается внутри себя.
+   Без этого WebKit (Safari, окно приложения, iOS) даёт уводить страницу вбок до бесконечности:
+   xterm.js оставляет в body невидимый замерочный блок шириной 50000px, Chrome его не учитывает, WebKit — да */
+html{overflow-x:hidden}
+body{overflow-x:clip}
 html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--sans)}
 a{color:var(--acc)}
 button,input,select{font:inherit;color:inherit}
@@ -226,4 +231,33 @@ pre.hex{margin:0;padding:10px;background:var(--code);border:1px solid var(--line
 @supports (-webkit-touch-callout:none){
   @font-face{font-family:"ss-sym";src:local("Menlo-Regular"),local("Menlo");unicode-range:U+2190-23FF,U+2460-27BF,U+2900-2BFF}
   :root{--sans:"ss-sym",system-ui,-apple-system,sans-serif;--mono:"ss-sym",ui-monospace,Menlo,monospace}
+}
+
+/* ---------- телефон ---------- */
+@media (max-width:700px){
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}
+  .bar{gap:8px;padding:6px 10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .bar::-webkit-scrollbar,nav.tabs::-webkit-scrollbar{display:none}
+  .embed .brand,.embed .host{display:none}
+  .host{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45vw}
+  .hstats{gap:10px;flex-wrap:nowrap;white-space:nowrap;margin-left:0}
+  .bar .btn{flex:none}
+  nav.tabs{padding:0 4px;scrollbar-width:none;scroll-snap-type:x proximity}
+  nav.tabs button{padding:10px 12px;font-size:14px;scroll-snap-align:start}
+  main{padding:10px 10px calc(16px + env(safe-area-inset-bottom,0px))}
+  .grid{gap:10px}
+  .g-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi .v{font-size:18px}
+  .kpi .v.sm{font-size:16px}
+  .card{padding:10px}
+  .tools{gap:6px}
+  .tools .sp+.dim,.tools>.dim{display:none}
+  .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .seg button{flex:none}
+  td,th{padding:6px 6px}
+  .btn{min-height:32px}
+  #drawer{width:100vw;border-left:0}
+  #drawer .db{padding:12px 10px calc(16px + env(safe-area-inset-bottom,0px))}
+  .askbg{align-items:flex-end;padding:0}
+  .askdlg{width:100%;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 }

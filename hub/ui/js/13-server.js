@@ -36,4 +36,5 @@ document.addEventListener('mousedown', e => {
   if (!S.route.id || e.target.closest('#frame')) return;
   try { const w = $('#frame').contentWindow; if (w && w.closeDrawer) w.closeDrawer() } catch {}
 });
+$('#sv-more').onclick = () => openSrvSheet(S.route.id);
 $('#sv-sel').onchange = e => { location.hash = `#/s/${e.target.value}` };

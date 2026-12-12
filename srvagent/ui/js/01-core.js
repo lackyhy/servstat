@@ -1,4 +1,6 @@
 'use strict';
+// открыта внутри хаба (страница сервера) — имя и адрес уже показаны хабом
+try { if (window.top !== window) document.documentElement.classList.add('embed') } catch { document.documentElement.classList.add('embed') }
 // ---------- тема (общая для хаба и панели сервера: один origin, один localStorage) ----------
 function themeGet(k, d){ try { const v = localStorage.getItem('hub.' + k); return v == null ? d : JSON.parse(v) } catch { return d } }
 function applyTheme(){

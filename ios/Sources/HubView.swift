@@ -14,18 +14,6 @@ struct HubView: View {
             if let e = error {
                 ErrorView(text: e, url: url)
             }
-            Button {
-                state.showSettings = true
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 17))
-                    .foregroundColor(.white.opacity(0.85))
-                    .frame(width: 40, height: 40)
-                    .background(.ultraThinMaterial, in: Circle())
-            }
-            .padding(.trailing, 14)
-            .padding(.bottom, 18)
-            .accessibilityLabel("Настройки")
         }
     }
 }
@@ -63,6 +51,8 @@ struct WebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
+        // мост для страницы хаба: «Ещё → Настройки приложения»
+        cfg.userContentController.add(WeakHandler(context.coordinator), name: "servstat")
         cfg.websiteDataStore = .default() // куки входа в хаб сохраняются
         cfg.allowsInlineMediaPlayback = true
         let wv = WKWebView(frame: .zero, configuration: cfg)
@@ -72,6 +62,9 @@ struct WebView: UIViewRepresentable {
         wv.isOpaque = false
         wv.backgroundColor = UIColor(red: 0.047, green: 0.059, blue: 0.075, alpha: 1)
         wv.scrollView.backgroundColor = wv.backgroundColor
+        // отступы под чёлку и домашний индикатор делает сама страница (env(safe-area-inset-*)),
+        // иначе WebView добавляет свой и нижняя панель хаба уезжает вверх
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.customUserAgent = nil
         let rc = UIRefreshControl()
         rc.addTarget(context.coordinator, action: #selector(Coordinator.refresh(_:)), for: .valueChanged)
@@ -93,13 +86,37 @@ struct WebView: UIViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var parent: WebView
         var loadedURL: URL?
         var loadedToken = 0
         var authFails = 0
 
         init(_ p: WebView) { parent = p }
+
+        func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+            if (message.body as? String) == "settings" {
+                DispatchQueue.main.async { self.parent.state.showSettings = true }
+                return
+            }
+            // файл со страницы (картинка, CSV): WebView не умеет скачивать — отдаём в системное «Поделиться»
+            guard let m = message.body as? [String: Any], m["type"] as? String == "share",
+                  let b64 = m["data"] as? String, let data = Data(base64Encoded: b64) else { return }
+            let name = ((m["name"] as? String) ?? "servstat").replacingOccurrences(of: "/", with: "_")
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do { try data.write(to: url, options: .atomic) } catch { return }
+            DispatchQueue.main.async {
+                guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
+                var top = root
+                while let p = top.presentedViewController { top = p }
+                let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+                if let pop = vc.popoverPresentationController { // iPad
+                    pop.sourceView = top.view
+                    pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
+                }
+                top.present(vc, animated: true)
+            }
+        }
 
         @objc func refresh(_ rc: UIRefreshControl) {
             (rc.superview?.superview as? WKWebView)?.reload()
@@ -198,3 +215,12 @@ struct WebView: UIViewRepresentable {
     }
 }
 
+
+// WKUserContentController держит обработчик сильной ссылкой — прослойка, чтобы не было утечки
+final class WeakHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { target = t }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        target?.userContentController(c, didReceive: m)
+    }
+}

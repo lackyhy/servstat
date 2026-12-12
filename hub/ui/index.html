@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f13">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>servstat</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23131920'/><rect x='3' y='3' width='10' height='3' rx='1' fill='%2345c08a'/><rect x='3' y='7' width='10' height='3' rx='1' fill='%235aa9ff'/><rect x='3' y='11' width='10' height='2' rx='1' fill='%23f0a04b'/></svg>">
 <link rel="stylesheet" href="assets/app.css?v={{v}}">
@@ -33,6 +35,7 @@
 
 <main>
   <section id="dash">
+    <div class="mhero" id="mhero"></div>
     <div class="tools">
       <input type="search" id="q" placeholder="поиск: имя, адрес, IP, ОС, тег…" style="width:280px">
       <div id="tagchips" class="tags"></div>
@@ -134,6 +137,7 @@
       <span class="sp"></span>
       <span id="sv-acts"></span>
       <a class="btn sm" id="sv-newtab" target="_blank" rel="noopener">↗ в отдельной вкладке</a>
+      <button class="btn sm mbtn" id="sv-more" aria-label="действия сервера">⋯</button>
     </div>
     <iframe id="frame" title="панель сервера"></iframe>
   </section>
@@ -147,6 +151,22 @@
     <label for="ed-host">SSH-адрес</label><input type="text" id="ed-host" list="sshhosts" placeholder="root@1.2.3.4 или алиас из ~/.ssh/config" autocomplete="off" spellcheck="false">
     <datalist id="sshhosts"></datalist>
     <label for="ed-port">SSH-порт</label><input type="number" id="ed-port" placeholder="22 (или из ssh config)" min="0" max="65535">
+    <label>Доступ</label>
+    <details class="auth" id="ed-auth"><summary><span id="ed-auth-s">системный SSH (~/.ssh, ssh-agent)</span><span class="mute"> · пароль и ключи</span></summary>
+      <div class="auth-b">
+        <label class="al" for="ed-pass">Пароль SSH</label>
+        <input type="password" id="ed-pass" autocomplete="new-password" placeholder="если на сервере вход по паролю">
+        <div class="auth-row" id="ed-pass-x" style="display:none"><span class="ok">пароль сохранён</span><button type="button" class="btn xs" data-del="pass">удалить</button></div>
+        <label class="al" for="ed-priv">Приватный ключ <button type="button" class="btn xs" data-file="ed-priv">из файла…</button></label>
+        <textarea id="ed-priv" rows="3" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;…"></textarea>
+        <div class="auth-row" id="ed-priv-x" style="display:none"><span class="ok">свой ключ сохранён</span><button type="button" class="btn xs" data-del="key">удалить</button></div>
+        <label class="al" for="ed-pub">Публичный ключ <button type="button" class="btn xs" data-file="ed-pub">из файла…</button></label>
+        <textarea id="ed-pub" rows="2" spellcheck="false" placeholder="ssh-ed25519 AAAA… — добавится на сервер в authorized_keys"></textarea>
+        <label class="auth-gen"><input type="checkbox" id="ed-gen"> создать новый ключ для хаба и добавить его на сервер</label>
+        <div class="hint">Всё по желанию. Пароль и приватный ключ хранятся только в хабе (права 0600) и не попадают в экспорт. С паролем удобно один раз: «создать ключ» — и дальше вход по ключу, пароль можно удалить.</div>
+        <input type="file" id="ed-file" style="display:none">
+      </div>
+    </details>
     <label for="ed-name">Название</label><input type="text" id="ed-name" placeholder="по умолчанию — адрес">
     <label for="ed-tags">Теги</label><input type="text" id="ed-tags" placeholder="через запятую: prod, vpn, de">
     <label for="ed-aport">Порт агента</label><input type="number" id="ed-aport" value="9300" min="1" max="65535">
@@ -156,7 +176,7 @@
     <div class="hint">Лимит в десятичных ГБ (1 ТБ = 1000 ГБ), как у хостеров. Трафик считает агент по внешним интерфейсам — с момента его обновления.</div>
     <label id="ed-inst-l">Установка</label>
     <label class="mono" style="color:var(--text);display:flex;gap:8px;align-items:center" id="ed-inst-w"><input type="checkbox" id="ed-inst" checked> установить / обновить агента сейчас</label>
-    <div class="hint" id="ed-hint">Нужен вход по ключу без пароля (проверьте: <code>ssh user@host</code>) и root или sudo без пароля. Linux + systemd, amd64 или arm64.</div>
+    <div class="hint" id="ed-hint">Нужен вход по SSH: системным ключом (проверьте <code>ssh user@host</code>), своим ключом или паролем из «Доступ» — и root или sudo без пароля. Linux + systemd, amd64 или arm64.</div>
   </div>
   <div class="foot"><button class="btn" data-close>Отмена</button><button class="btn pri" id="ed-save">Добавить</button></div>
 </div></div>
@@ -200,7 +220,7 @@
   <div class="tw" id="ms-tbl"></div>
   <div id="ms-det" style="margin-top:12px"></div>
   <div class="mute" style="font-size:12px;margin-top:10px">Строки — откуда проверяем, столбцы — куда. Раз в 5 минут каждый сервер и этот компьютер пробуют TCP-подключение к VPN- и SSH-портам остальных серверов (порты берутся из снимка состояния: xray, x-ui, sing-box, caddy, nginx, socat, sshd и подобные). Зелёное — открывается (время подключения), жёлтое — открываются не все порты или были потери за сутки, красное — не открывается. Если порт пропал только с части серверов — похоже на блокировку: запись в хронологию и Telegram. Клик по ячейке — подробности по портам.</div>
-  <div class="foot"><button class="btn" data-close>Закрыть</button></div>
+  <div class="foot msx"><button class="btn" data-msx="share" title="картинка матрицы — отправить или сохранить">Поделиться</button><button class="btn" data-msx="png" title="скачать картинку матрицы">Картинка</button><button class="btn" data-msx="csv" title="таблица как на экране — открывается в Excel, Numbers, Google Таблицах">CSV</button><button class="btn" data-msx="csvp" title="подробно: каждая пара серверов и каждый порт — время, статус, потери">CSV по портам</button><span class="sp"></span><button class="btn" data-close>Закрыть</button></div>
 </div></div>
 <div class="modal" id="m-audit"><div class="dlg" style="width:min(1100px,100%)">
   <h2>Аудит безопасности</h2>

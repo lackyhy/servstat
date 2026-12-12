@@ -19,7 +19,7 @@ import (
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "1.0.11"
+const hubVersion = "1.0.17"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")
@@ -34,6 +34,9 @@ func agentBinary(arch string) ([]byte, error) {
 }
 
 func main() {
+	if askpassMain() { // хаб запущен ssh как SSH_ASKPASS — только напечатать пароль
+		return
+	}
 	listen := flag.String("listen", "127.0.0.1:9400", "адрес веб-интерфейса хаба")
 	cfgDir := flag.String("data", "", "каталог данных (по умолчанию ~/Library/Application Support/servstat или ~/.config/servstat)")
 	flag.Parse()
@@ -49,6 +52,7 @@ func main() {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		log.Fatal(err)
 	}
+	initSecrets(dir)
 
 	host, _, err := net.SplitHostPort(*listen)
 	if err != nil {

@@ -22,13 +22,14 @@ function renderDash(){
   $('#alertsCard').style.display = al.length ? '' : 'none';
   $('#alertsCard').classList.toggle('folded', S.alertsFolded);
   $('#alertsCnt').textContent = al.length;
-  $('#alerts').innerHTML = al.map(({s, a}) => `<a href="#/s/${s.id}"><span class="dot ${s.state}" style="margin-top:0"></span><b>${esc(s.name)}</b><span class="${a === 'нет связи' ? 'bad' : 'warn'}">${esc(a)}</span>${s.err ? `<span class="mute mono">${privIPs(s.err)}</span>` : ''}</a>`).join('');
+  $('#alerts').innerHTML = al.map(({s, a}) => `<a href="#/s/${s.id}"><span class="dot ${s.state}" style="margin-top:0"></span><b>${esc(s.name)}</b><span class="${a === 'нет связи' ? 'bad' : 'warn'}">${privIPs(a)}</span>${s.err ? `<span class="mute mono">${privIPs(s.err)}</span>` : ''}</a>`).join('');
   const sv = filtered();
   if (!f.servers.length){
     $('#list').innerHTML = `<div class="card empty" style="padding:60px"><div style="font-size:16px;color:var(--text);margin-bottom:8px">Пока ни одного сервера</div><div>Добавьте сервер — хаб подключится по SSH, сам поставит агента и начнёт показывать метрики.</div><div style="margin-top:16px"><button class="btn pri" onclick="openEdit()">+ Добавить сервер</button></div></div>`;
     return;
   }
-  if (S.view === 'table') return renderTable(sv);
+  if (S.view === 'table' && !isMob()) return renderTable(sv);
+  if (isMob()){ $('#list').innerHTML = `<div class="mlist">${sv.map(mcard).join('')}</div>`; return }
   $('#list').innerHTML = `<div class="grid">${sv.map(card).join('')}<div class="card add" onclick="openEdit()"><div class="plus">+</div><div>Добавить сервер</div></div></div>`;
   for (const s of sv) drawSpark($(`#sp-${s.id}`), s.sum);
   if (S.menuOpen) $(`#mn-${S.menuOpen}`)?.classList.add('on');
@@ -55,7 +56,7 @@ function card(s){
     body = `<div class="msg ${s.state === 'error' ? 'bad' : ''}">${s.state === 'busy' ? esc(s.busy) + '…' : esc(STATE[s.state])}${s.err ? '<br>' + privIPs(s.err) : ''}</div>`;
     if (s.state === 'error' || s.state === 'noagent') body += `<div class="mute" style="font-size:12px">${s.diag ? 'Идёт диагностика, результат —' : 'Что именно не так — в'} <a style="color:var(--acc);cursor:pointer" onclick="openLog('${s.id}')">подробном логе</a>${s.state === 'error' ? ` · вручную: <code>ssh${s.port ? ' -p ' + s.port : ''} ${priv(s.host)}</code>` : ''}</div>`;
   }
-  const alerts = (s.alerts || []).filter(a => a !== 'нет связи').map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ');
+  const alerts = (s.alerts || []).filter(a => a !== 'нет связи').map(a => `<span class="tag warn">${privIPs(a)}</span>`).join(' ');
   const acts = [];
   if (on || s.stale) acts.push(`<a class="btn sm pri" href="#/s/${s.id}">Открыть</a>`, `<a class="btn sm" href="#/s/${s.id}/traffic">Трафик</a>`, `<a class="btn sm" href="#/s/${s.id}/procs">Процессы</a>`);
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);

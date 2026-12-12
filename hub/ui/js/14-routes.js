@@ -38,8 +38,9 @@ function route(){
   }
 }
 window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => mtabSync());
 
 function render(){
-  renderHeader();
+  renderHeader(); mtabSync();
   if (S.route.id) renderSrv(); else if (S.route.page === 'cmd') renderCmd(); else if (!S.route.page) renderDash();
 }
