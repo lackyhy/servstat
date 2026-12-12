@@ -40,7 +40,7 @@ type IPGeo struct {
 
 type IPNetInfo struct {
 	Name       string `json:"name,omitempty"`   // имя сети у регистратора
-	Handle     string `json:"handle,omitempty"` // например, 95.81.64.0 - 95.81.127.255
+	Handle     string `json:"handle,omitempty"` // например, 203.0.113.0 - 203.0.113.255
 	Range      string `json:"range,omitempty"`
 	Owner      string `json:"owner,omitempty"`
 	Country    string `json:"country,omitempty"`
