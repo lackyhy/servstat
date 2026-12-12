@@ -29,12 +29,11 @@ const IC = {
   nav.innerHTML = `<a href="#/" data-t="dash">${IC.srv}<span>Серверы</span></a>
     <a href="#/fleet" data-t="fleet">${IC.chart}<span>Графики</span></a>
     <a href="#/cmd" data-t="cmd">${IC.cmd}<span>Команды</span></a>
-    <button data-t="events">${IC.ev}<span>События</span></button>
+    <a href="#/events" data-t="events">${IC.ev}<span>События</span></a>
     <button data-t="more">${IC.more}<span>Ещё</span><i class="ndot2" id="mt-dot"></i></button>`;
   document.body.appendChild(nav);
   nav.onclick = e => {
     const b = e.target.closest('[data-t]'); if (!b) return;
-    if (b.dataset.t === 'events'){ e.preventDefault(); openEvents(null) }
     if (b.dataset.t === 'more'){ e.preventDefault(); openMore() }
   };
 })();

@@ -124,6 +124,24 @@
     </div>
   </section>
 
+  <section id="events">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 id="ev-title" style="margin:0;font-size:17px">События</h2><span class="sp"></span>
+      <button class="btn sm" id="ev-check" title="снять снимок состояния сейчас и сравнить с прошлым: пакеты, порты, сервисы, пользователи, SSH-ключи, cron, контейнеры">Δ проверить изменения</button>
+      <button class="btn sm" id="ev-csv" title="выгрузить то, что сейчас показано, в таблицу">CSV</button></div>
+    <div class="card evf">
+      <div class="evf-r"><input type="search" id="ev-q" placeholder="поиск: текст, сервер, сервис, IP…"><select id="ev-srv"></select><div class="seg" id="ev-per"></div></div>
+      <div class="evf-r chips" id="ev-kind"></div>
+      <div class="evf-r chips" id="ev-lvl"></div>
+    </div>
+    <div class="card evh">
+      <div class="evh-top"><span id="ev-sum"></span></div>
+      <div id="ev-hist"></div>
+      <div class="evf-r chips" id="ev-top"></div>
+    </div>
+    <div id="ev-list" class="evlist page"></div>
+    <div class="mute st-note">Хаб записывает сам: пропала и вернулась связь (дольше 2 минут), перезагрузки, обновления агента, упавшие и поднявшиеся сервисы, заполненный диск, обход через другой сервер, выполненные команды, изменения конфигов и состояния, отправленные уведомления, SSH-входы с новых адресов, блокировки VPN-портов. Клик по столбику — только этот отрезок времени, по имени сервера — только этот сервер.</div>
+  </section>
+
   <section id="search">
     <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a>
       <input type="search" id="sr-q" placeholder="порт, IP, процесс, сервис, контейнер, домен, клиент xray…" style="flex:1;min-width:240px">
@@ -231,13 +249,6 @@
   <div class="evbar"><span class="mute" id="au-sum"></span><span class="sp"></span><button class="btn sm" id="au-fresh">Проверить заново</button></div>
   <div id="au-list" class="evlist"></div>
   <div class="mute" style="font-size:12px;margin-top:10px">Агент проверяет сервер сам: настройки SSH, fail2ban, файрвол, открытые наружу базы и Docker API, обновления безопасности, нужна ли перезагрузка, пользователей с правами root и без пароля, синхронизацию времени, привилегированные контейнеры. Исправления — на вкладке «Безопасность» сервера. Новые и исправленные проблемы попадают в хронологию.</div>
-  <div class="foot"><button class="btn" data-close>Закрыть</button></div>
-</div></div>
-<div class="modal" id="m-ev"><div class="dlg" style="width:min(980px,100%)">
-  <h2 id="ev-title">События</h2>
-  <div class="evbar"><div class="seg" id="ev-kind"></div><span class="sp"></span><button class="btn sm" id="ev-check" title="снять снимок состояния сейчас и сравнить с прошлым: пакеты, порты, сервисы, пользователи, SSH-ключи, cron, контейнеры">Δ проверить изменения</button><input type="search" id="ev-q" placeholder="фильтр по тексту"></div>
-  <div id="ev-list" class="evlist"></div>
-  <div class="mute" style="font-size:12px;margin-top:10px">Хаб записывает сам: пропала и вернулась связь (дольше 2 минут), перезагрузки, обновления агента, упавшие и поднявшиеся сервисы, заполненный диск, обход через другой сервер, выполненные команды, изменения конфигов (по бэкапам), отправленные уведомления и SSH-входы с новых адресов.</div>
   <div class="foot"><button class="btn" data-close>Закрыть</button></div>
 </div></div>
 <div class="modal" id="m-ping"><div class="dlg" style="width:min(900px,100%)">

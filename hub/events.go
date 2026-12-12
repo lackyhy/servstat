@@ -23,7 +23,7 @@ type Event struct {
 	Text  string `json:"text"`
 }
 
-const eventsKeep = 1000
+const eventsKeep = 3000
 
 type eventStore struct {
 	mu  sync.Mutex

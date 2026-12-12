@@ -216,7 +216,7 @@ func (a *API) routes(mux *http.ServeMux) {
 	// хронология: ?id=<сервер> — один сервер, без id — общая лента
 	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		limit := 300
-		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v <= 1000 {
+		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v <= 30000 {
 			limit = v
 		}
 		if id := r.URL.Query().Get("id"); id != "" {
