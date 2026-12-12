@@ -50,6 +50,7 @@ var defaultRules = map[string]NRule{
 	"sshnew":  {On: true},
 	"f2b":     {On: false, Value: 50},
 	"changes": {On: true},
+	"mesh":    {On: true},
 }
 
 // важное — приходит и в тихие часы
@@ -553,6 +554,22 @@ func (n *Notifier) changesAlert(server string, items []string) {
 			fmt.Fprintf(&b, "\n… и ещё %d", len(items)-10)
 			break
 		}
+		b.WriteString("\n• " + html.EscapeString(t))
+	}
+	n.deliver(b.String())
+}
+
+// meshAlert — блокировки и недоступные порты из матрицы связности.
+func (n *Notifier) meshAlert(items []string) {
+	n.mu.Lock()
+	set := n.set
+	n.mu.Unlock()
+	if !set.Enabled || set.Token == "" || set.ChatID == "" || !set.Rules["mesh"].On {
+		return
+	}
+	var b strings.Builder
+	b.WriteString("<b>Связность VPN</b>")
+	for _, t := range items {
 		b.WriteString("\n• " + html.EscapeString(t))
 	}
 	n.deliver(b.String())

@@ -14,6 +14,7 @@ const NT_RULES = [
   ['traffic', 'кончается трафик тарифа', r => `израсходовано ${ntNum('value', r.value)}% или кончится до сброса`],
   ['loss', 'потери пакетов до сервера', r => `${ntNum('value', r.value)}% дольше ${ntNum('minutes', r.minutes)} мин`],
   ['sshnew', 'вход по SSH с нового IP', () => '<span class="mute">свои серверы не считаются</span>'],
+  ['mesh', 'блокировка VPN-порта', () => '<span class="mute">порт не открывается с одного сервера, а с других открывается</span>'],
   ['changes', 'изменения на сервере', () => '<span class="mute">новый SSH-ключ, пользователь, sudo, cron, порт наружу</span>'],
   ['f2b', 'всплеск банов fail2ban', r => `${ntNum('value', r.value)} адресов за час`],
 ];

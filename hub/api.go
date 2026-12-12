@@ -197,6 +197,11 @@ func (a *API) routes(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{"chats": c})
 	})
 	mux.HandleFunc("GET /api/metrics", a.metricsSeries)
+	mux.HandleFunc("GET /api/mesh", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.m.meshJSON()) })
+	mux.HandleFunc("POST /api/mesh/run", func(w http.ResponseWriter, r *http.Request) {
+		a.m.MeshRound()
+		writeJSON(w, a.m.meshJSON())
+	})
 	mux.HandleFunc("GET /api/audit", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"servers": a.m.FleetAudit(r.URL.Query().Get("fresh") == "1")})
 	})

@@ -138,3 +138,40 @@ func TestDiffSnapMovedPort(t *testing.T) {
 		t.Fatalf("%+v", ch)
 	}
 }
+
+// порт перестал открываться с одного источника, а с других открывается — тревога «похоже на блокировку»
+func TestMeshBlocking(t *testing.T) {
+	d := t.TempDir()
+	m := &Manager{store: &Store{path: d + "/servers.json", servers: []Server{{ID: "a", Name: "A"}, {ID: "b", Name: "B"}, {ID: "c", Name: "C"}}}, events: newEventStore(d)}
+	mesh = &meshState{pairs: map[string]map[string]*meshPair{}, down: map[string]bool{}}
+	tg := []meshTarget{{ID: "c", Name: "C", Ports: []meshPort{{Host: "10.0.0.3", Port: 443, Label: "xray"}}}}
+	k := "10.0.0.3:443"
+	ok := ProbeRes{Host: "10.0.0.3", Port: 443, Ms: 30}
+	fail := ProbeRes{Host: "10.0.0.3", Port: 443, Err: "timeout"}
+	round := func(a, b ProbeRes) {
+		m.meshApply(tg, map[string]map[string]ProbeRes{"a": {k: a}, "b": {k: b}})
+	}
+	round(ok, ok)
+	for i := 0; i < meshFails; i++ {
+		round(fail, ok)
+	}
+	ev := m.events.list("c", 0)
+	if len(ev) != 1 || !strings.Contains(ev[0].Text, "похоже на блокировку") || !strings.Contains(ev[0].Text, "с A") {
+		t.Fatalf("блокировка: %+v", ev)
+	}
+	round(ok, ok)
+	if ev = m.events.list("c", 0); len(ev) != 2 || ev[1].Level != "ok" {
+		t.Fatalf("восстановление: %+v", ev)
+	}
+	// порт закрыт для всех — одно событие «ни с одного сервера», без «блокировки»
+	for i := 0; i < meshFails; i++ {
+		round(fail, fail)
+	}
+	ev = m.events.list("c", 0)
+	if len(ev) != 3 || !strings.Contains(ev[2].Text, "ни с одного") {
+		t.Fatalf("закрыт для всех: %+v", ev)
+	}
+	if p := mesh.pairs["a"][k]; p.N != 8 || p.Loss < 74 || p.Loss > 76 {
+		t.Fatalf("потери: %+v", p)
+	}
+}

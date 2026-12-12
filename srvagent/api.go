@@ -194,6 +194,17 @@ func (a *API) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"job": j.ID})
 	})
+	mux.HandleFunc("POST /api/probe", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Targets []ProbeTarget
+			Timeout int // мс
+		}
+		if err := readJSON(r, &req); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"results": Probe(req.Targets, time.Duration(req.Timeout)*time.Millisecond)})
+	})
 	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, TakeSnapshot(a.socks.Get(3*time.Second))) })
 	mux.HandleFunc("GET /api/procs", a.procs)
 	mux.HandleFunc("GET /api/proc", a.procDetail)
@@ -667,4 +678,4 @@ func features(xray bool) map[string]bool {
 const agentAPI = 2
 
 var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
-	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit"}
+	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe"}

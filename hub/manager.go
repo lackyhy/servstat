@@ -285,6 +285,7 @@ func (m *Manager) Start() {
 	go m.autoUpdateLoop()
 	go m.eventsLoop()
 	go m.snapLoop()
+	go m.meshLoop()
 	for _, s := range m.store.List() {
 		m.spawn(s.ID)
 	}
