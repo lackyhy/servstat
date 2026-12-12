@@ -62,6 +62,7 @@ type srvMetrics struct {
 	dirty      bool
 	Backfilled bool      `json:"backfilled,omitempty"` // история агента уже подтянута
 	tried      time.Time // последняя попытка — повторяем не чаще раза в 2 минуты (агент мог перезапускаться)
+	gap        int64     // мс: с этого момента у хаба нет точек (был выключен) — дописать из истории агента
 }
 
 type metricStore struct {
@@ -96,6 +97,14 @@ func (ms *metricStore) get(id string) *srvMetrics {
 		f.Close()
 		if s.Days == nil {
 			s.Days = map[string][2]uint64{}
+		}
+	}
+	// пропуски за последние сутки, оставшиеся с прошлых запусков, — тоже дописать у агента
+	day := time.Now().Add(-24 * time.Hour).UnixMilli()
+	for i := 1; i < len(s.Min); i++ {
+		if a := int64(s.Min[i-1][0]); a >= day && int64(s.Min[i][0])-a > 3*60e3 {
+			s.gap = a
+			break
 		}
 	}
 	ms.m[id] = s
@@ -139,6 +148,16 @@ func (ms *metricStore) feed(id string, sum *Summary, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	min := now.Truncate(time.Minute).UnixMilli()
+	// пропуск: последняя точка старше 3 минут — хаб не опрашивал агента (выключен, сон, нет связи)
+	last := int64(0)
+	if s.am.n > 0 {
+		last = s.am.start
+	} else if len(s.Min) > 0 {
+		last = int64(s.Min[len(s.Min)-1][0])
+	}
+	if last > 0 && min-last > 3*60e3 && (s.gap == 0 || last < s.gap) {
+		s.gap = last
+	}
 	if s.am.n > 0 && s.am.start != min {
 		p := s.am.point()
 		s.Min = append(s.Min, p)
@@ -174,75 +193,123 @@ func (ms *metricStore) feed(id string, sum *Summary, now time.Time) {
 	}
 }
 
-// backfillFrom — подтянуть историю, которую агент уже накопил (минутная за сутки, 10-минутная за 30 дней).
+// backfillFrom — дописать из истории агента то, чего у хаба нет: при первом подключении — всё, что агент
+// накопил, потом — каждый пропуск (хаб был выключен, компьютер спал, не было связи). У агента минутные
+// точки за сутки и 10-минутные за 30 дней. Пропуск замечает feed (gap), повтор — не чаще раза в 2 минуты.
 func (ms *metricStore) backfillFrom(id string, port int) {
 	s := ms.get(id)
 	s.mu.Lock()
-	if s.Backfilled || time.Since(s.tried) < 2*time.Minute {
+	if (s.Backfilled && s.gap == 0) || time.Since(s.tried) < 2*time.Minute {
 		s.mu.Unlock()
 		return
 	}
 	s.tried = time.Now()
+	needLong := !s.Backfilled || (s.gap > 0 && time.Since(time.UnixMilli(s.gap)) > 23*time.Hour)
 	s.mu.Unlock()
 	type hp struct {
 		T                      int64
 		CPU, Mem, Rx, Tx, Load float64
 	}
-	fetch := func(rng string) []hp {
+	fetch := func(rng string) ([]hp, bool) {
 		resp, err := (&http.Client{Timeout: 60 * time.Second}).Get(fmt.Sprintf("http://127.0.0.1:%d/api/history?range=%s", port, rng))
 		if err != nil {
 			log.Printf("история метрик %s: агент не отдал историю (%s): %v", id, rng, err)
-			return nil
+			return nil, false
 		}
 		defer resp.Body.Close()
 		var r struct{ Points []hp }
-		json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&r)
-		return r.Points
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&r); err != nil {
+			return nil, false
+		}
+		return r.Points, true
 	}
-	long, day := fetch("720h"), fetch("24h")
-	if len(long) == 0 && len(day) == 0 {
+	day, ok := fetch("24h")
+	if !ok {
 		return
+	}
+	var long []hp
+	if needLong {
+		if long, ok = fetch("720h"); !ok {
+			return
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	firstMin := int64(math.MaxInt64)
-	if len(s.Min) > 0 {
-		firstMin = int64(s.Min[0][0])
+	// диск агент в историю не пишет — берём последнее известное значение до точки
+	diskAt := func(src []mpt, t int64) float64 {
+		k := sort.Search(len(src), func(i int) bool { return int64(src[i][0]) > t })
+		if k > 0 {
+			return src[k-1][5]
+		}
+		if len(src) > 0 {
+			return src[0][5]
+		}
+		return 0
+	}
+	// минутные: только минуты, которых нет; текущую (ещё копится) не трогаем
+	have := make(map[int64]bool, len(s.Min))
+	for _, p := range s.Min {
+		have[time.UnixMilli(int64(p[0])).Truncate(time.Minute).UnixMilli()] = true
 	}
 	var mins []mpt
 	for _, p := range day {
-		if p.T < firstMin {
-			mins = append(mins, mpt{float64(p.T), p.CPU, p.Mem, p.Rx, p.Tx, 0, p.Load})
+		m := time.UnixMilli(p.T).Truncate(time.Minute).UnixMilli()
+		if have[m] || (s.am.n > 0 && m >= s.am.start) {
+			continue
+		}
+		have[m] = true
+		mins = append(mins, mpt{float64(m), p.CPU, p.Mem, p.Rx, p.Tx, diskAt(s.Min, m), p.Load})
+	}
+	if len(mins) > 0 {
+		s.Min = append(s.Min, mins...)
+		sort.Slice(s.Min, func(a, b int) bool { return s.Min[a][0] < s.Min[b][0] })
+		if len(s.Min) > minKeep {
+			s.Min = s.Min[len(s.Min)-minKeep:]
 		}
 	}
-	s.Min = append(mins, s.Min...)
-	// часовые — из 10-минутных агента
-	firstHour := int64(math.MaxInt64)
-	if len(s.Hour) > 0 {
-		firstHour = int64(s.Hour[0][0])
+	// часовые: из 10-минутных агента и из только что добавленных минутных — для часов, которых нет
+	haveH := make(map[int64]bool, len(s.Hour))
+	for _, p := range s.Hour {
+		haveH[int64(p[0])] = true
+	}
+	acc := map[int64]*macc{}
+	add := func(t int64, v [nMetric]float64) {
+		h := time.UnixMilli(t).Truncate(time.Hour).UnixMilli()
+		if haveH[h] || (s.ah.n > 0 && h >= s.ah.start) || h >= time.Now().Truncate(time.Hour).UnixMilli() {
+			return
+		}
+		a := acc[h]
+		if a == nil {
+			a = &macc{start: h}
+			acc[h] = a
+		}
+		a.add(v)
+	}
+	for _, p := range long {
+		add(p.T, [nMetric]float64{p.CPU, p.Mem, p.Rx, p.Tx, diskAt(s.Min, p.T), p.Load})
+	}
+	if len(long) == 0 {
+		for _, p := range mins {
+			var v [nMetric]float64
+			copy(v[:], p[1:])
+			add(int64(p[0]), v)
+		}
 	}
 	var hours []mpt
-	var acc macc
-	for _, p := range long {
-		h := time.UnixMilli(p.T).Truncate(time.Hour).UnixMilli()
-		if h >= firstHour {
-			break
-		}
-		if acc.n > 0 && acc.start != h {
-			hours = append(hours, acc.point())
-			acc = macc{}
-		}
-		if acc.n == 0 {
-			acc.start = h
-		}
-		acc.add([nMetric]float64{p.CPU, p.Mem, p.Rx, p.Tx, 0, p.Load})
+	for _, a := range acc {
+		hours = append(hours, a.point())
 	}
-	if acc.n > 0 {
-		hours = append(hours, acc.point())
+	if len(hours) > 0 {
+		s.Hour = append(s.Hour, hours...)
+		sort.Slice(s.Hour, func(a, b int) bool { return s.Hour[a][0] < s.Hour[b][0] })
+		if len(s.Hour) > hourKeep {
+			s.Hour = s.Hour[len(s.Hour)-hourKeep:]
+		}
 	}
-	s.Hour = append(hours, s.Hour...)
-	s.dirty, s.Backfilled = true, true
-	log.Printf("история метрик %s: подтянуто у агента %d минутных и %d часовых точек", id, len(mins), len(hours))
+	s.dirty, s.Backfilled, s.gap = true, true, 0
+	if len(mins)+len(hours) > 0 {
+		log.Printf("история метрик %s: дописано у агента %d минутных и %d часовых точек", id, len(mins), len(hours))
+	}
 }
 
 type seriesOut struct {
@@ -261,7 +328,17 @@ func (ms *metricStore) Series(id, metric string, from, to int64, maxPts int) [][
 	s := ms.get(id)
 	s.mu.Lock()
 	src := s.Min
-	if from < time.Now().Add(-47*time.Hour).UnixMilli() || len(s.Min) == 0 || int64(s.Min[0][0]) > from+3600e3 {
+	if from >= time.Now().Add(-47*time.Hour).UnixMilli() && len(s.Min) > 0 && int64(s.Min[0][0]) > from+3600e3 {
+		// минутных не хватает на начало периода — впереди часовые до первой минутной
+		first := int64(s.Min[0][0])
+		var pre []mpt
+		for _, p := range s.Hour {
+			if int64(p[0])+3600e3 <= first {
+				pre = append(pre, p)
+			}
+		}
+		src = append(pre, s.Min...)
+	} else if from < time.Now().Add(-47*time.Hour).UnixMilli() || len(s.Min) == 0 {
 		src = s.Hour
 		// хвост, который ещё не собрался в часы, — из минутных
 		if len(s.Hour) > 0 {
