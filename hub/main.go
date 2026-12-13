@@ -19,7 +19,7 @@ import (
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "1.0.39"
+const hubVersion = "1.0.41"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")
@@ -103,6 +103,7 @@ func main() {
 	(&API{m: mgr}).vpnCheckRoutes(mux)
 	(&API{m: mgr}).reachRoutes(mux)
 	(&API{m: mgr}).rknRoutes(mux)
+	(&API{m: mgr}).sniRoutes(mux)
 	go mgr.hbLoop()
 	go mgr.reachLoop()
 	go mgr.rknLoop()

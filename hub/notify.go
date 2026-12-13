@@ -59,6 +59,7 @@ var defaultRules = map[string]NRule{
 	"mesh":     {On: true},
 	"forecast": {On: true},
 	"rkn":      {On: true},
+	"suspect":  {On: true},
 }
 
 // важное — приходит и в тихие часы
@@ -389,6 +390,11 @@ func (n *Notifier) check() {
 				t += ", при текущем темпе кончится " + st.Traffic.RunsOut
 			}
 			conds = append(conds, cond{key: s.ID + ":traffic", rule: "traffic", text: name + ": " + t, repeat: 24 * time.Hour})
+		}
+		if R["suspect"].On {
+			for _, p := range x.Suspect {
+				conds = append(conds, cond{key: s.ID + ":suspect:" + p.Name, rule: "suspect", text: name + ": подозрительный процесс " + html.EscapeString(p.Name) + " (pid " + fmt.Sprint(p.PID) + ") — " + html.EscapeString(p.Why)})
+			}
 		}
 		if R["rkn"].On && len(st.RKN) > 0 {
 			conds = append(conds, cond{key: s.ID + ":rkn", rule: "rkn", text: name + ": адрес в реестре блокировок РКН — " + html.EscapeString(strings.Join(st.RKN, ", ")), repeat: 24 * time.Hour})

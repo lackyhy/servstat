@@ -61,6 +61,7 @@ async function vcLoad(){
   if (VC.running && S.route.page === 'vpn') vcTm = setTimeout(vcLoad, 2000);
 }
 function vcDraw(){
+  sniDraw();
   const box = $('#vc'); if (!box || !VC) return;
   const all = vcServers(), xr = all.filter(s => s.sum.xrayOnline != null || s.sum.xrayUsers);
   const ru = all.find(s => s.geo?.cc === 'RU' && (s.sum.xrayOnline != null || s.sum.xrayUsers)) || all.find(s => s.geo?.cc === 'RU') || all[0];
@@ -88,4 +89,45 @@ function vcDraw(){
     <td class="n">${r.ms ? Math.round(r.ms) + ' мс' : ''}</td><td class="n">${r.mbps ? r.mbps.toFixed(r.mbps < 10 ? 1 : 0) + ' Мбит/с' : ''}</td>
     <td>${r.exit ? (r.exitName ? esc(r.exitName) + (r.exitName !== r.toName ? ' <span class="mute">(цепочка)</span>' : '') : priv(r.exit)) + (r.loc ? ` <span class="mute">${esc(r.loc)}</span>` : '') : ''}</td></tr>`).join('')}</tbody></table>`
     : '<div class="mute">Ещё не проверяли. Проверка поднимает на сервере «откуда» временный xray-клиент с ключом одного из клиентов каждого входящего и открывает через него сайты — как настоящий пользователь. Минуту-две на сервер.</div>';
+}
+
+// ---------- подбор SNI для reality ----------
+let SN = null;
+function sniDraw(){
+  const box = $('#sni'); if (!box) return;
+  const all = vcServers(), xr = all.filter(s => s.sum.xrayOnline != null || s.sum.xrayUsers);
+  if (!$('#sni-from')){
+    box.innerHTML = `<div class="tools" style="margin:0 0 8px"><span>откуда</span><select id="sni-from"></select><span>куда</span><select id="sni-to"></select><select id="sni-port" title="входящий reality"></select>
+      <input id="sni-extra" placeholder="свои домены через пробел" style="width:200px" spellcheck="false"><button class="btn pri sm" id="sni-go">Подобрать</button><span id="sni-st" class="mute"></span></div><div id="sni-res"></div>`;
+    $('#sni-go').onclick = sniRun;
+    $('#sni-from').onchange = e => store.set('sni.from', e.target.value);
+    $('#sni-to').onchange = e => { store.set('sni.to', e.target.value); $('#sni-port').innerHTML = '<option value="0">первый reality</option>' };
+  }
+  const ru = all.find(s => s.geo?.cc === 'RU') || all[0], from = store.get('sni.from', ru?.id), to = store.get('sni.to', xr.find(s => s.id !== from)?.id);
+  if (!$('#sni-from').options.length || $('#sni-from').options.length !== all.length){
+    $('#sni-from').innerHTML = all.map(s => `<option value="${s.id}" ${s.id === from ? 'selected' : ''}>${esc(s.name)}${s.geo?.cc ? ' · ' + esc(s.geo.cc) : ''}</option>`).join('');
+    $('#sni-to').innerHTML = xr.map(s => `<option value="${s.id}" ${s.id === to ? 'selected' : ''}>${esc(s.name)}${s.geo?.cc ? ' · ' + esc(s.geo.cc) : ''}</option>`).join('');
+    if (!$('#sni-port').options.length) $('#sni-port').innerHTML = '<option value="0">первый reality</option>';
+  }
+  if (!SN){ $('#sni-res').innerHTML = '<div class="mute">С сервера «откуда» отправляется TLS ClientHello с каждым доменом на адрес и порт reality сервера «куда»: ответ — такой SNI к этому адресу пропускают, тишина или сброс — режут. На сервере «куда» проверяется, годится ли домен в маску: TLS 1.3, X25519, h2 и задержка (чем ближе, тем лучше). Полминуты.</div>'; return }
+  const ok = (b, t) => b ? `<span class="ok">${t || 'да'}</span>` : `<span class="bad">${t || 'нет'}</span>`;
+  $('#sni-res').innerHTML = `<div class="mute" style="margin-bottom:6px">${esc(SN.from)} → ${esc(SN.to)}:${SN.port}${SN.current ? ` · сейчас маска <b class="mono">${esc(SN.current)}</b>` : ''} · подходят ${SN.rows.filter(r => r.good).length} из ${SN.rows.length}</div>
+    ${SN.rows.length && SN.rows.every(r => !r.passOk && /TCP/.test(r.passWhy || '')) ? `<div class="bad" style="margin-bottom:6px">С ${esc(SN.from)} до адреса ${esc(SN.to)} не устанавливается даже TCP-соединение — адрес закрыт целиком, смена SNI не поможет. Нужен другой адрес (или цепочка через сервер, до которого доходит).</div>` : SN.rows.length && SN.rows.every(r => !r.passOk) ? `<div class="bad" style="margin-bottom:6px">Ни один домен не пропускают — похоже, режут по адресу, а не по SNI.</div>`
+      : SN.rows.filter(r => /TCP/.test(r.passWhy || '')).length >= SN.rows.length * 0.6 ? `<div class="warn" style="margin-bottom:6px">Первые соединения прошли, а потом до адреса перестало доходить даже TCP — так ТСПУ временно закрывает адрес после подозрительного соединения. Результаты по доменам с «нет TCP» недостоверны: повторите через 10–15 минут или проверьте свой домен отдельно.</div>` : ''}
+    <table class="stt-t vp-t"><thead><tr><th>Домен</th><th>Из ${esc(SN.from)}</th><th>TLS 1.3</th><th>h2</th><th class="n">до домена с ${esc(SN.to)}</th><th></th></tr></thead><tbody>${SN.rows.map(r => `<tr class="${r.good ? '' : 'dim'}">
+      <td class="mono">${esc(r.sni)}${r.current ? ' <span class="tag">сейчас</span>' : ''}</td>
+      <td>${r.passOk ? ok(true, 'пропускают') + ` <span class="mute">${Math.round(r.passMs)} мс</span>` : ok(false, r.passWhy || 'режут')}</td>
+      <td>${r.destErr ? `<span class="bad" title="${esc(r.destErr)}">${esc(r.destErr.slice(0, 40))}</span>` : ok(r.tls13)}</td><td>${r.destErr ? '' : ok(r.h2)}</td>
+      <td class="n">${r.destMs ? Math.round(r.destMs) + ' мс' : ''}</td><td>${r.good ? '<span class="tag ok">подходит</span>' : ''}</td></tr>`).join('')}</tbody></table>
+    <div class="mute st-note">Сменить маску — в 3x-ui сервера «куда»: у входящего reality поле dest (target) — домен:443 и serverNames — тот же домен; клиентам нужно обновить ссылку (sni). Лучше брать домен с маленькой задержкой от сервера — так маска правдоподобнее.</div>`;
+}
+async function sniRun(){
+  $('#sni-go').disabled = true; $('#sni-st').textContent = 'проверяю…';
+  try {
+    SN = await send('POST', '/api/sni', {from: $('#sni-from').value, to: $('#sni-to').value, port: +$('#sni-port').value, extra: $('#sni-extra').value.split(/[\s,]+/).filter(Boolean)});
+    $('#sni-port').innerHTML = SN.inbounds.map(i => `<option value="${i.port}" ${i.port === SN.port ? 'selected' : ''}>${esc(i.name)} :${i.port}</option>`).join('');
+    $('#sni-st').textContent = '';
+  } catch (e) { $('#sni-st').textContent = ''; toast(e.message, true) }
+  $('#sni-go').disabled = false;
+  sniDraw();
 }

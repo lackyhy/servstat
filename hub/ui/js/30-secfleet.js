@@ -46,6 +46,11 @@ function secDraw(){
   ].join('');
   const errs = srv.filter(s => s.err);
   $('#sf-err').innerHTML = errs.length ? `не опрошены: ${errs.map(s => `${esc(s.name)} — ${esc(s.err)}`).join('; ')}` : '';
+  // подозрительные процессы — из сводки каждого сервера (агент проверяет раз в минуту)
+  const sus = (S.fleet?.servers || []).flatMap(s => (s.sum?.suspect || []).map(p => ({s, p})));
+  $('#sf-susp').innerHTML = sus.length ? `<table class="stt-t sf-u"><thead><tr><th>Сервер</th><th>Процесс</th><th>Почему</th><th class="n">CPU</th><th></th></tr></thead><tbody>${sus.map(({s, p}) => `<tr><td><a href="#/s/${s.id}">${esc(s.name)}</a></td>
+    <td class="mono">${esc(p.name)} <span class="mute">pid ${p.pid}${p.user ? ' · ' + esc(p.user) : ''}</span>${p.exe ? `<div class="mute sf-pk">${esc(p.exe)}</div>` : ''}</td><td class="bad">${esc(p.why)}</td><td class="n">${p.cpu ? p.cpu.toFixed(0) + '%' : ''}</td>
+    <td><a class="btn sm" href="#/s/${s.id}/procs">Процессы</a></td></tr>`).join('')}</tbody></table>` : '<div class="ok">Не найдено: ни майнеров, ни программ из временных каталогов, ни процессов без файла, ни соединений на порты пулов.</div>';
   // ядра
   $('#sf-kern').innerHTML = `<table class="stt-t"><thead><tr><th>Сервер</th><th>Работает ядро</th><th>Новейшее установленное</th><th>Состояние</th></tr></thead><tbody>${ok.map(s => { const k = s.report.kernel; return `<tr><td><a href="#/s/${s.id}/security">${esc(s.name)}</a></td><td class="mono">${esc(k.running)}</td><td class="mono ${k.newest !== k.running ? 'warn' : 'mute'}">${esc(k.newest || '—')}</td>
     <td>${k.reboot ? `<span class="tag warn">нужна перезагрузка</span>${k.cves?.length ? ` <button class="tag cve sf-kc" data-kcve="${s.id}" title="уязвимости, исправленные в установленном ядре после работающего">${k.cves.length} CVE</button>` : ''} <span class="mute">${k.since ? fAgo(k.since) : ''}${k.rebootPkgs?.length ? ' · ' + esc(k.rebootPkgs.slice(0, 4).join(', ')) + (k.rebootPkgs.length > 4 ? ` и ещё ${k.rebootPkgs.length - 4}` : '') : ''}</span>` : '<span class="ok">актуально</span>'}</td></tr>` }).join('')}</tbody></table>

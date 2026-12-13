@@ -77,6 +77,17 @@ type agentOverview struct {
 	Domains []SrvDomain
 	API     int
 	Caps    []string
+	Suspect []Suspect
+}
+
+// Suspect — подозрительный процесс на сервере (майнер, запуск из /tmp, удалённый файл…)
+type Suspect struct {
+	PID  int     `json:"pid"`
+	Name string  `json:"name"`
+	Exe  string  `json:"exe,omitempty"`
+	Why  string  `json:"why"`
+	CPU  float64 `json:"cpu,omitempty"`
+	User string  `json:"user,omitempty"`
 }
 
 type SrvDomain struct {
@@ -125,6 +136,7 @@ type Summary struct {
 	Domains   []SrvDomain `json:"domains,omitempty"`
 	API       int         `json:"api,omitempty"`
 	Caps      []string    `json:"caps,omitempty"`
+	Suspect   []Suspect   `json:"suspect,omitempty"`
 }
 
 // SrvIP — адрес сервера с его интерфейсов (без lo, docker, мостов и link-local).
@@ -206,7 +218,7 @@ func summarize(o *agentOverview) *Summary {
 	s.IPs = serverIPs(o)
 	s.Usage = o.Usage
 	s.Domains = o.Domains
-	s.API, s.Caps = o.API, o.Caps
+	s.API, s.Caps, s.Suspect = o.API, o.Caps, o.Suspect
 	s.CertWarn, s.CertDays, s.CertName = o.Certs.Warn, o.Certs.MinDays, o.Certs.MinName
 	if o.Xray.Found {
 		on := o.Xray.Online

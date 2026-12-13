@@ -431,7 +431,7 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		"topCpu": top, "topMem": topMem, "capture": a.cap.Status(false),
 		"usage": hist.Days(62), "certs": map[string]any{"warn": certs.Warn, "minDays": certs.MinDays, "minName": certs.MinName, "n": len(certs.Certs)},
 		"xray": xs, "ipinfo": ipi, "domains": doms, "features": features(xr.Found),
-		"api": agentAPI, "caps": agentCaps,
+		"api": agentAPI, "caps": agentCaps, "suspect": Suspects(),
 	})
 }
 
@@ -731,4 +731,4 @@ func features(xray bool) map[string]bool {
 const agentAPI = 2
 
 var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
-	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe", "probetls", "speed", "sentinel", "hubbackup", "sqlite", "security", "vpncheck", "reach"}
+	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe", "probetls", "speed", "sentinel", "hubbackup", "sqlite", "security", "vpncheck", "reach", "sni", "suspect"}
