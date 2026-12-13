@@ -763,6 +763,7 @@ type Status struct {
 	Ping     *PingSum    `json:"ping,omitempty"`
 	Geo      *SrvGeo     `json:"geo,omitempty"` // где стоит (по внешнему IP)
 	Forecast []Forecast  `json:"forecast,omitempty"`
+	RKN      []string    `json:"rkn,omitempty"` // адреса в реестре блокировок РКН
 }
 
 func (n *Node) Status(s Server, agentVer string) Status {
@@ -774,7 +775,7 @@ func (n *Node) Status(s Server, agentVer string) Status {
 			failed = append(failed, f)
 		}
 	}
-	st := Status{Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: failed, Busy: n.busy, Diag: n.diag, HasKey: hasKey(s.ID), HasPass: hasPass(s.ID)}
+	st := Status{RKN: rknCheck(s.ID, n.serverAddrs()), Server: s, Tunnel: n.cmd != nil, Sum: n.sum, Failed: failed, Busy: n.busy, Diag: n.diag, HasKey: hasKey(s.ID), HasPass: hasPass(s.ID)}
 	if !n.lastOK.IsZero() {
 		st.LastOK = n.lastOK.UnixMilli()
 	}

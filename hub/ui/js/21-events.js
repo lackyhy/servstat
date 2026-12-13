@@ -175,7 +175,7 @@ $('#ev-check').onclick = async () => {
 $('#eventsBtn').onclick = () => openEvents(null);
 
 // ---------- инциденты: склеенные тревоги и блокировки ----------
-const INC_RULE = {offline: 'нет связи', cpu: 'CPU', mem: 'память', disk: 'диск', service: 'сервис', cert: 'сертификат', traffic: 'трафик', loss: 'потери', mesh: 'блокировка', meshdown: 'порт закрыт', forecast: 'прогноз', sshnew: 'вход SSH', changes: 'изменения', f2b: 'fail2ban'};
+const INC_RULE = {offline: 'нет связи', cpu: 'CPU', mem: 'память', disk: 'диск', service: 'сервис', cert: 'сертификат', traffic: 'трафик', loss: 'потери', mesh: 'блокировка', meshdown: 'порт закрыт', forecast: 'прогноз', rkn: 'реестр РКН', sshnew: 'вход SSH', changes: 'изменения', f2b: 'fail2ban'};
 function incDur(ms){
   const m = Math.round(ms / 6e4);
   if (m < 1) return 'меньше минуты';

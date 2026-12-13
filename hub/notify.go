@@ -58,6 +58,7 @@ var defaultRules = map[string]NRule{
 	"changes":  {On: true},
 	"mesh":     {On: true},
 	"forecast": {On: true},
+	"rkn":      {On: true},
 }
 
 // важное — приходит и в тихие часы
@@ -389,6 +390,9 @@ func (n *Notifier) check() {
 			}
 			conds = append(conds, cond{key: s.ID + ":traffic", rule: "traffic", text: name + ": " + t, repeat: 24 * time.Hour})
 		}
+		if R["rkn"].On && len(st.RKN) > 0 {
+			conds = append(conds, cond{key: s.ID + ":rkn", rule: "rkn", text: name + ": адрес в реестре блокировок РКН — " + html.EscapeString(strings.Join(st.RKN, ", ")), repeat: 24 * time.Hour})
+		}
 		if R["forecast"].On {
 			for _, f := range n.m.forecast(s.ID, x.NumCPU) {
 				if f.Level == "warn" || f.Kind == "mem" {
@@ -470,7 +474,7 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 		if rule == "offline" || rule == "disk" {
 			sp.level = "err"
 		}
-		if rule == "cert" || rule == "traffic" || rule == "forecast" {
+		if rule == "cert" || rule == "traffic" || rule == "forecast" || rule == "rkn" {
 			sp.repeat = 24 * time.Hour
 		}
 		if svc, ok := strings.CutPrefix(rest, "svc:"); ok {

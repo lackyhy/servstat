@@ -25,7 +25,7 @@ function renderDash(){
   const f = S.fleet; if (!f) return;
   const tags = [...new Set(f.servers.flatMap(s => s.tags || []))].sort();
   $('#tagchips').innerHTML = tags.length ? [`<button class="chip ${S.tag ? '' : 'on'}" data-tag="">все</button>`, ...tags.map(t => `<button class="chip ${S.tag === t ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`)].join('') : '';
-  const al = f.servers.flatMap(s => [...(s.alerts || []).map(a => ({s, a})), ...(s.forecast || []).filter(x => x.level === 'warn').map(x => ({s, a: 'прогноз: ' + x.text, fc: 1}))]);
+  const al = f.servers.flatMap(s => [...(s.alerts || []).map(a => ({s, a})), ...(s.forecast || []).filter(x => x.level === 'warn').map(x => ({s, a: 'прогноз: ' + x.text, fc: 1})), ...(s.rkn?.length ? [{s, a: 'адрес в реестре блокировок РКН'}] : [])]);
   $('#alertsCard').style.display = al.length ? '' : 'none';
   $('#alertsCard').classList.toggle('folded', S.alertsFolded);
   $('#alertsCnt').textContent = al.length;
@@ -64,7 +64,7 @@ function card(s){
     if (s.state === 'error' || s.state === 'noagent') body += `<div class="mute" style="font-size:12px">${s.diag ? 'Идёт диагностика, результат —' : 'Что именно не так — в'} <a style="color:var(--acc);cursor:pointer" onclick="openLog('${s.id}')">подробном логе</a>${s.state === 'error' ? ` · вручную: <code>ssh${s.port ? ' -p ' + s.port : ''} ${priv(s.host)}</code>` : ''}</div>`;
   }
   const alerts = (s.alerts || []).filter(a => a !== 'нет связи').map(a => `<span class="tag warn">${privIPs(a)}</span>`).join(' ');
-  const fc = (s.forecast || []).map(x => `<span class="tag ${x.level === 'warn' ? 'warn' : 'fc'}" title="прогноз по истории за 1–2 недели">${esc(fcShort(x))}</span>`).join(' ');
+  const fc = (s.rkn?.length ? `<span class="tag bad" title="в реестре блокировок РКН: ${esc(s.rkn.join(', '))} — из России этот адрес может не открываться">реестр РКН</span> ` : '') + (s.forecast || []).map(x => `<span class="tag ${x.level === 'warn' ? 'warn' : 'fc'}" title="прогноз по истории за 1–2 недели">${esc(fcShort(x))}</span>`).join(' ');
   const acts = [];
   if (on || s.stale) acts.push(`<a class="btn sm pri" href="#/s/${s.id}">Открыть</a>`, `<a class="btn sm" href="#/s/${s.id}/traffic">Трафик</a>`, `<a class="btn sm" href="#/s/${s.id}/procs">Процессы</a>`);
   if (s.state === 'noagent') acts.push(`<button class="btn sm pri" onclick="install('${s.id}')">Установить агента</button>`);
@@ -139,7 +139,7 @@ function renderTable(sv){
       <td class="mute">${x.uptime ? fDur(x.uptime) : ''}</td>
       <td class="mute">${esc(x.os || '')}</td>
       <td class="${s.outdated ? 'warn' : 'mute'}">${esc(x.version || '')}</td>
-      <td>${(s.alerts || []).map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ')}${(s.forecast || []).map(x => ` <span class="tag ${x.level === 'warn' ? 'warn' : 'fc'}" title="${esc(x.text)}">${esc(fcShort(x))}</span>`).join('')}</td></tr>`;
+      <td>${(s.alerts || []).map(a => `<span class="tag warn">${esc(a)}</span>`).join(' ')}${(s.forecast || []).map(x => ` <span class="tag ${x.level === 'warn' ? 'warn' : 'fc'}" title="${esc(x.text)}">${esc(fcShort(x))}</span>`).join('')}${s.rkn?.length ? ' <span class="tag bad" title="в реестре блокировок РКН">реестр РКН</span>' : ''}</td></tr>`;
   };
   // прокрутку таблицы (вбок и вниз) не сбрасываем при обновлении; без изменений — не перерисовываем
   const prevTw = $('#list .card.tw'), sl = prevTw ? prevTw.scrollLeft : 0, st = prevTw ? prevTw.scrollTop : 0;
