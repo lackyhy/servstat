@@ -1,6 +1,7 @@
 // ---------- безопасность парка: ядра, обновления с CVE, SSH-ключи ----------
 let SF = null;
 async function secLoad(fresh){
+  fbLoad();
   if (fresh) $('#sf-tiles').insertAdjacentHTML('afterbegin', '<div class="mute" id="sf-busy" style="grid-column:1/-1">опрашиваю серверы…</div>');
   try { SF = await api('/api/security' + (fresh ? '?fresh=1' : '')) } catch (e) { $('#sf-tiles').innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
   secDraw();
@@ -102,3 +103,20 @@ document.addEventListener('click', async e => {
     go(false);
   }
 });
+
+// ---------- общий бан fail2ban на весь парк ----------
+async function fbLoad(){
+  const box = $('#sf-fban'); if (!box) return;
+  let d; try { d = await api('/api/fleetban') } catch (e) { box.innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
+  const log = (d.log || []).slice().reverse();
+  box.innerHTML = `<label class="fb-on"><input type="checkbox" id="fb-on" ${d.on ? 'checked' : ''}> <b>Разносить баны fail2ban на все серверы</b></label>
+    <div class="mute st-note">Адрес, который fail2ban забанил за попытки входа по SSH (jail sshd или recidive) на одном сервере, раз в 2 минуты банится и на остальных (в jail sshd). Баны 3x-ipl (свои клиенты VPN сверх лимита IP) не разносятся. Не банятся адреса серверов парка, частные сети и адреса открытых SSH-сессий. Снимаются баны сами — по времени бана fail2ban каждого сервера.${d.on ? '' : ' Сейчас выключено.'}</div>
+    ${d.on ? `<div class="mute" style="margin:6px 0">${d.last ? 'последний проход ' + fAgo(d.last) + ' назад' : 'первый проход скоро'} · исходных банов ${d.shared || 0} · разнесено ${d.placed || 0}</div>` : ''}
+    ${log.length ? `<table class="stt-t"><thead><tr><th>Когда</th><th>Адрес</th><th>Забанен на</th><th>Разнесён на</th><th></th></tr></thead><tbody>${log.slice(0, 40).map(l => `<tr><td class="mute">${fAgo(l.t)}</td><td class="mono">${privIPs(esc(l.ip))}</td><td>${esc(l.from)}</td><td>${esc(l.to)}</td><td>${l.err ? `<span class="bad">${esc(l.err)}</span>` : '<span class="ok">забанен</span>'}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  $('#fb-on').onchange = async e => {
+    const on = e.target.checked;
+    if (on && !await ask('Включить общий бан? Адреса, забаненные fail2ban на одном сервере, будут баниться на всех серверах парка.')) { e.target.checked = false; return }
+    try { await send('POST', '/api/fleetban', {on}); toast(on ? 'общий бан включён' : 'общий бан выключен') } catch (err) { toast(err.message, true) }
+    fbLoad();
+  };
+}

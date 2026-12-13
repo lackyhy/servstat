@@ -707,7 +707,8 @@ details.auth[open]>summary::before{content:"▾ "}
 .stt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 
 /* безопасность парка */
-#security{display:none}body.secmode #security{display:block}
+#security{display:none}.fb-on{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+body.secmode #security{display:block}
 .stt.warnb .stt-v{color:var(--warn)}.stt.badb .stt-v{color:var(--bad)}
 .stt-t td.warn{color:var(--warn)}
 .sf-u td,.sf-k td{vertical-align:top;white-space:normal}
