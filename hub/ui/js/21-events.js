@@ -175,7 +175,7 @@ $('#ev-check').onclick = async () => {
 $('#eventsBtn').onclick = () => openEvents(null);
 
 // ---------- инциденты: склеенные тревоги и блокировки ----------
-const INC_RULE = {offline: 'нет связи', cpu: 'CPU', mem: 'память', disk: 'диск', service: 'сервис', cert: 'сертификат', traffic: 'трафик', loss: 'потери', mesh: 'блокировка', meshdown: 'порт закрыт'};
+const INC_RULE = {offline: 'нет связи', cpu: 'CPU', mem: 'память', disk: 'диск', service: 'сервис', cert: 'сертификат', traffic: 'трафик', loss: 'потери', mesh: 'блокировка', meshdown: 'порт закрыт', forecast: 'прогноз', sshnew: 'вход SSH', changes: 'изменения', f2b: 'fail2ban'};
 function incDur(ms){
   const m = Math.round(ms / 6e4);
   if (m < 1) return 'меньше минуты';
@@ -194,7 +194,7 @@ function incRow(x, open){
   const last = x.notes?.length ? ' · ' + esc(x.notes[x.notes.length - 1].replace(/^\S+ \S+ /, '')) : '';
   const who = evState.id ? '' : `<a class="inc-srv" href="#/events/${x.server}">${esc(evSrvName(x.server))}</a> `;
   return `<div class="inc-r lv-${x.level}${open ? '' : ' done'}"><div class="inc-m"><div><span class="inc-k">${INC_RULE[x.rule] || esc(x.rule)}</span> ${who}${privIPs(x.title)} ${tags}</div>
-    <div class="mute inc-s">с ${when} · ${dur} · проверок ${x.count}${x.flaps ? ` · возвращалось ${x.flaps} раз` : ''}${last}</div></div><div class="inc-b">${btns}</div></div>`;
+    ${x.cause ? `<div class="inc-cause">общая причина: ${privIPs(x.cause)}</div>` : ''}<div class="mute inc-s">с ${when} · ${dur} · проверок ${x.count}${x.flaps ? ` · возвращалось ${x.flaps} раз` : ''}${last}</div></div><div class="inc-b">${btns}</div></div>`;
 }
 function incDraw(){
   const box = $('#inc-box'), r = evState.inc;

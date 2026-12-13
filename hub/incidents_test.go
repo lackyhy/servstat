@@ -62,6 +62,10 @@ func TestIncidentBurst(t *testing.T) {
 	now := time.Now()
 	n.syncIncidents("alert:", act, now)
 	n.incTick(now, set)
+	if len(sent) != 0 {
+		t.Fatalf("«нет связи» ждёт соседей 90 с, а ушло: %q", sent)
+	}
+	n.incTick(now.Add(2*time.Minute), set)
 	if len(sent) != 1 || !strings.Contains(sent[0], "Проблемы: 6") {
 		t.Fatalf("%q", sent)
 	}

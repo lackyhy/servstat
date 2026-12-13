@@ -41,6 +41,8 @@ type Incident struct {
 	Notified int64             `json:"notified,omitempty"`
 	Msg      int64             `json:"msg,omitempty"`    // сообщение в Telegram
 	Shared   bool              `json:"shared,omitempty"` // сообщение общее на несколько инцидентов
+	Born     int64             `json:"born,omitempty"`   // когда хаб его завёл (Start бывает раньше — с начала проблемы)
+	Cause    string            `json:"cause,omitempty"`  // общая причина, если пришёл в группе
 	Meta     map[string]string `json:"meta,omitempty"`
 	Notes    []string          `json:"notes,omitempty"` // что делали: принял, заглушил, перезапуск…
 	dirty    bool              // сообщение нужно поправить
@@ -114,7 +116,7 @@ func (n *Notifier) syncIncidents(group string, active map[string]incSpec, now ti
 			}
 			inc = &Incident{ID: newIncID(), Key: key, Server: sp.server, Rule: sp.rule, Level: sp.level, Text: sp.text,
 				Title: plainMsg(sp.text), Start: start, Last: ms, Count: 1, State: "open", Meta: sp.meta,
-				Critical: sp.critical, Repeat: int64(sp.repeat / time.Second)}
+				Critical: sp.critical, Repeat: int64(sp.repeat / time.Second), Born: ms}
 			n.incs = append(n.incs, inc)
 			n.incDirty = true
 		case inc.State == "open":
@@ -299,6 +301,9 @@ func (n *Notifier) incTick(now time.Time, override ...NotifySettings) {
 			}
 			if inc.Msg == 0 && inc.Notified == 0 { // Notified ставится до отправки — второй вызов не пошлёт ещё раз
 				if !muted && !quiet {
+					if holdRules[inc.Rule] && inc.Born > 0 && ms-inc.Born < incHold.Milliseconds() {
+						continue // ждём соседей: вдруг у них общая причина
+					}
 					fresh = append(fresh, inc)
 				}
 				continue
@@ -328,7 +333,51 @@ func (n *Notifier) incTick(now time.Time, override ...NotifySettings) {
 			}
 		}
 	}
-	// новые: по одному сообщению с кнопками; если их сразу много — одно общее
+	// новые: сначала группы с общей причиной (одно сообщение на группу)
+	shared := func(txt string, list []*Incident) {
+		jobs = append(jobs, func() {
+			id := n.tgSend(txt, nil, 0)
+			n.mu.Lock()
+			for _, inc := range list {
+				inc.Msg = id
+			}
+			n.incDirty = true
+			n.mu.Unlock()
+		})
+	}
+	if len(fresh) > 1 {
+		geo := func(id string) *SrvGeo {
+			if n.m == nil {
+				return nil
+			}
+			return n.m.geo.get(id)
+		}
+		total := 0
+		if n.m != nil && n.m.store != nil {
+			for _, s := range n.m.store.List() {
+				if !s.Disabled {
+					total++
+				}
+			}
+		}
+		var groups []incGroup
+		groups, fresh = correlate(fresh, geo, total)
+		for _, g := range groups {
+			for _, inc := range g.incs {
+				inc.Shared, inc.Notified, inc.Cause = true, ms, plainMsg(g.cause)
+				inc.note(now, "общая причина: "+plainMsg(g.cause))
+			}
+			shared(groupMsg(g), append([]*Incident{}, g.incs...))
+			if n.m != nil && n.m.events != nil {
+				for _, inc := range g.incs {
+					if inc.Server != "" {
+						n.m.events.add(inc.Server, "notify", "warn", "в Telegram, общая причина: "+plainMsg(g.cause))
+					}
+				}
+			}
+		}
+	}
+	// остальные: по одному сообщению с кнопками; если их сразу много — одно общее
 	if len(fresh) > 4 {
 		sort.Slice(fresh, func(i, j int) bool { return fresh[i].Text < fresh[j].Text })
 		var b strings.Builder

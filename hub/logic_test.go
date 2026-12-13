@@ -183,6 +183,7 @@ func TestNotifyRules(t *testing.T) {
 	set.QuietFrom, set.QuietTo = "23:00", "08:00"
 	night := time.Date(2026, 12, 12, 2, 0, 0, 0, time.Local)
 	n.apply([]cond{{key: "a:cpu2", rule: "cpu", text: "cpu"}, {key: "a:off", rule: "offline", text: "offline"}}, set, night)
+	n.apply([]cond{{key: "a:cpu2", rule: "cpu", text: "cpu"}, {key: "a:off", rule: "offline", text: "offline"}}, set, night.Add(2*time.Minute)) // «нет связи» ждёт соседей 90 с
 	if len(sent) != 4 || !strings.Contains(sent[3], "offline") || strings.Contains(sent[3], "cpu") {
 		t.Fatalf("тихие часы: %v", sent[3:])
 	}

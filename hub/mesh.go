@@ -521,7 +521,7 @@ func (m *Manager) meshApply(targets []meshTarget, res map[string]map[string]Prob
 			}
 			specs[key] = incSpec{server: g.tgt, rule: "mesh", level: "warn",
 				text: "<b>" + html.EscapeString(name[g.tgt]) + "</b>: не открывается с " + html.EscapeString(name[g.src]) + " — " + html.EscapeString(strings.Join(g.labels, ", ")) + ", с других открывается — похоже на блокировку" + ipNote + "\n<i>" + html.EscapeString(meshWhy(why)) + "</i>",
-				meta: map[string]string{"ports": strings.Join(g.ports, ","), "src": name[g.src], "why": why}}
+				meta: map[string]string{"ports": strings.Join(g.ports, ","), "src": name[g.src], "srcId": g.src, "why": why}}
 		}
 		for k, id := range downs {
 			specs["meshdown:"+k] = incSpec{server: id, rule: "meshdown", level: "err",
