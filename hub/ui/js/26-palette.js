@@ -11,6 +11,7 @@ const PAL_TABS = [
 const PAL_PAGES = [
   ['Все серверы', 'главная серверы дашборд home', () => { location.hash = '#/' }],
   ['Доступность по дням', 'доступность аптайм uptime статус status sla', () => { location.hash = '#/status' }],
+  ['Безопасность парка', 'безопасность ключи ssh cve уязвимости ядро перезагрузка обновления security keys kernel reboot', () => { location.hash = '#/security' }],
   ['Статистика и рекорды', 'статистика рекорды пик максимум трафик stats records peak', () => { location.hash = '#/stats' }],
   ['События и инциденты', 'события инциденты хронология events', () => { location.hash = '#/events' }],
   ['Связность VPN', 'vpn связность матрица карта mesh блокировки', () => openMesh()],

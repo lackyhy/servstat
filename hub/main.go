@@ -19,7 +19,7 @@ import (
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "1.0.31"
+const hubVersion = "1.0.33"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")
@@ -60,6 +60,7 @@ func main() {
 	initSecrets(dir)
 	hbInit(dir)
 	recInit(dir)
+	knownInit(dir)
 
 	host, _, err := net.SplitHostPort(*listen)
 	if err != nil {
@@ -94,6 +95,7 @@ func main() {
 	(&API{m: mgr}).lanRoutes(mux)
 	(&API{m: mgr}).hubBackupRoutes(mux)
 	(&API{m: mgr}).statsRoutes(mux)
+	(&API{m: mgr}).securityRoutes(mux)
 	go mgr.hbLoop()
 	initLAN(dir, mux)
 

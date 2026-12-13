@@ -120,7 +120,7 @@ body.srvmode main{padding:0;max-width:none}
 #frame{flex:1;border:0;width:100%;background:var(--bg)}
 /* страницы «Команды» и «Поиск» */
 #cmd,#search,#fleet,#settings{display:none}
-body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash{display:none}
+body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash,body.secmode #dash{display:none}
 #events{display:none}body.eventsmode #events{display:block}
 body.settingsmode #settings{display:block}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
@@ -705,3 +705,22 @@ details.auth[open]>summary::before{content:"▾ "}
 .stt-t td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .stt-t .n{text-align:right;font-family:var(--mono)}
 .stt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+
+/* безопасность парка */
+#security{display:none}body.secmode #security{display:block}
+.stt.warnb .stt-v{color:var(--warn)}.stt.badb .stt-v{color:var(--bad)}
+.stt-t td.warn{color:var(--warn)}
+.sf-u td,.sf-k td{vertical-align:top;white-space:normal}
+.sf-pk{font-size:11px;margin-top:2px}
+.sf-cv{max-width:420px}
+.tag.cve{font-family:var(--mono);font-size:11px;text-decoration:none}
+.sf-kn{font-weight:500}
+.sf-fp{font-size:11px;margin-top:2px}
+.sf-at{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:5px;padding:1px 2px 1px 7px;margin:0 4px 4px 0;font:12px var(--mono);white-space:nowrap}
+.sf-at.never{border-style:dashed}
+.sf-x{border:0;background:none;color:var(--dim);cursor:pointer;padding:0 5px;font-size:14px;line-height:1}
+.sf-x:hover{color:var(--bad)}
+.sf-k tr.unknown td:first-child{box-shadow:inset 3px 0 var(--bad)}
+.sf-kc{cursor:pointer;border:0}
+.sf-kbox{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--code);font-size:12.5px}
+.sf-cvl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-height:220px;overflow:auto}
