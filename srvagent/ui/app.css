@@ -334,3 +334,31 @@ nav.tabs .tabpause{margin-left:auto;flex:none;align-self:center;font-size:11px;p
 .chart .tip .tipmark{border-top:1px solid var(--line);margin-top:4px;padding-top:3px;white-space:normal;max-width:340px;font-family:var(--sans)}
 .chdots{position:absolute;inset:0;pointer-events:none}
 .chdots i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;border:2px solid var(--panel);box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+
+/* просмотр баз SQLite */
+.db-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:10px;flex:1;min-height:0}
+.db-side{overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--code);padding:4px 0;font-size:12.5px}
+.db-h{font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--mute);padding:8px 10px 4px}
+.db-t{display:flex;justify-content:space-between;gap:8px;padding:4px 10px;cursor:pointer;font-family:var(--mono)}
+.db-t span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-t:hover{background:var(--panel2)}.db-t.on{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.db-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.db-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.db-bar input{width:200px;font:12px var(--mono)}
+.db-body{flex:1;overflow:auto;border:1px solid var(--line);border-radius:6px;min-height:0}
+.db-body.loading{opacity:.5}
+.db-grid{border-collapse:collapse;font:12px/1.45 var(--mono);width:max-content;min-width:100%}
+.db-grid th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:5px 8px;border-bottom:1px solid var(--line2);font-weight:600;white-space:nowrap;z-index:1}
+.db-ty{font-weight:400;font-size:10.5px;color:var(--dim)}
+.db-pk{font-size:10px;color:var(--warn)}
+.db-grid td{padding:3px 8px;border-bottom:1px solid var(--line);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;vertical-align:top}
+.db-grid td.n{text-align:right}
+.db-grid tr:hover td{background:var(--panel2)}
+.db-cols td{cursor:default}
+.db-null{color:var(--dim);font-style:italic}
+.db-sql,.db-hex{margin:4px 0;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:6px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.db-ov{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:5;padding:20px}
+.db-dlg{background:var(--panel);border:1px solid var(--line2);border-radius:8px;width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.db-full{margin:0;flex:1;overflow:auto;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.5 var(--mono)}
+.db-full.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:700px){.db-wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.db-side{max-height:160px}}

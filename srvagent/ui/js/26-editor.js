@@ -2,7 +2,7 @@
 // Поверх прозрачного textarea лежит <pre> с подсветкой той же разметки: правка и отмена — родные
 // браузерные, подсветка перерисовывается после каждого изменения. Файлы больше 400 КБ — без подсветки.
 
-const ED_LANGS = {json: 'JSON', yaml: 'YAML', ini: 'INI / systemd / TOML', conf: 'конфиг', sh: 'shell', nginx: 'nginx / Caddy', py: 'Python', js: 'JavaScript', go: 'Go', xml: 'XML / HTML', docker: 'Dockerfile', text: 'текст'};
+const ED_LANGS = {json: 'JSON', yaml: 'YAML', ini: 'INI / systemd / TOML', conf: 'конфиг', sh: 'shell', nginx: 'nginx / Caddy', py: 'Python', js: 'JavaScript', go: 'Go', xml: 'XML / HTML', docker: 'Dockerfile', sql: 'SQL', text: 'текст'};
 const ED_BIG = 400000, ED_LH = 18;
 
 function edLang(path, text){
@@ -15,6 +15,7 @@ function edLang(path, text){
   if (ext === 'py' || /^#!.*python/.test(text)) return 'py';
   if (/^(js|mjs|cjs|ts|tsx|jsx)$/.test(ext) || /^#!.*node/.test(text)) return 'js';
   if (ext === 'go') return 'go';
+  if (ext === 'sql') return 'sql';
   if (/^(xml|html|htm|svg|plist|xsd|xsl)$/.test(ext)) return 'xml';
   if (/^(ini|cfg|toml|service|socket|timer|target|mount|automount|path|network|netdev|link|slice|scope|env|desktop|repo|properties)$/.test(ext) || n === '.env' || /\/systemd\//.test(path)) return 'ini';
   const t = text.trimStart();
@@ -39,9 +40,11 @@ const ED_SPEC = {
   xml: [[`<!--[\\s\\S]*?-->`, 'c'], [`<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<![\\w]+|<\\?[\\w-]+|\\?>`, 'h'], [`<\\/?[\\w:.\\-]+|\\/?>`, 't'], [`\\b[\\w:.\\-]+(?==)`, 'a'], [ED_STR + '|' + ED_SQ, 's'], [`&[\\w#]+;`, 'v']],
   docker: [[`^[ \\t]*#[^\\n]*`, 'c'], [`^[ \\t]*(?:FROM|RUN|CMD|LABEL|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL|MAINTAINER)\\b`, 'k'], [ED_STR + '|' + ED_SQ, 's'], [`\\$\\{?\\w+\\}?`, 'v'], [`\\b(?:AS|as)\\b`, 'k'], [`\\b\\d+\\b`, 'n']],
 };
+const ED_SQLKW = 'CREATE TABLE INDEX VIEW TRIGGER UNIQUE PRIMARY KEY NOT NULL DEFAULT REFERENCES SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE AND OR ON AS INTEGER TEXT REAL BLOB NUMERIC VARCHAR DATETIME BOOLEAN AUTOINCREMENT WITHOUT ROWID IF EXISTS BEGIN END CHECK FOREIGN CONSTRAINT COLLATE ORDER BY GROUP LIMIT JOIN LEFT INNER DROP ALTER ADD COLUMN CASCADE'.split(' ');
+ED_SPEC.sql = [[`--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/`, 'c'], [`'(?:[^']|'')*'`, 's'], ['"[^"\\n]*"|`[^`\\n]*`|\\[[^\\]\\n]*\\]', 'p'], [`\\b(?:${ED_SQLKW.map(w => w + '|' + w.toLowerCase()).join('|')})\\b`, 'k'], [`\\b\\d+(?:\\.\\d+)?\\b`, 'n']];
 const ED_RULES = {};
 for (const [l, rs] of Object.entries(ED_SPEC)) ED_RULES[l] = {re: new RegExp(rs.map(r => '(' + r[0] + ')').join('|'), 'gm'), cls: rs.map(r => r[1])};
-const ED_COMMENT = {yaml: '#', ini: '#', conf: '#', sh: '#', nginx: '#', py: '#', js: '//', go: '//', docker: '#'};
+const ED_COMMENT = {yaml: '#', ini: '#', conf: '#', sh: '#', nginx: '#', py: '#', js: '//', go: '//', docker: '#', sql: '--'};
 
 // edLines — HTML строк с подсветкой (токены, переходящие через строку, разрезаются)
 function edLines(text, lang){

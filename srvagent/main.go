@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const version = "1.0.27"
+const version = "1.0.28"
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9300", "адрес веб-интерфейса (держите на 127.0.0.1 и ходите через SSH-туннель)")
@@ -86,6 +86,7 @@ func main() {
 	serveUI(mux)
 	a.routes(mux)
 	hubBackupRoutes(mux)
+	sqliteRoutes(mux)
 
 	log.Printf("srvagent %s: http://%s", version, *listen)
 	srv := &http.Server{Addr: *listen, Handler: guard(mux, loopback), ReadHeaderTimeout: 10 * time.Second}

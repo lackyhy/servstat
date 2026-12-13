@@ -1,5 +1,5 @@
 // ---------- drawer, сегменты, вкладки ----------
-function drawer(title, body){ if (S.edDirty){ ask('В файле есть несохранённые изменения. Закрыть без сохранения?').then(ok => { if (ok){ S.edDirty = false; drawer(title, body) } }); return } S.edDirty = false; clearInterval(S.drTimer); S.drTimer = null; $('#drawer').classList.remove('wide', 'edw'); $('#dr-t').textContent = title; $('#dr-b').innerHTML = body; $('#drawer').classList.add('on') }
+function drawer(title, body){ if (S.edDirty){ ask('В файле есть несохранённые изменения. Закрыть без сохранения?').then(ok => { if (ok){ S.edDirty = false; drawer(title, body) } }); return } S.edDirty = false; clearInterval(S.drTimer); S.drTimer = null; $('#drawer').classList.remove('wide', 'edw'); DB = null; $('#dr-t').textContent = title; $('#dr-b').innerHTML = body; $('#drawer').classList.add('on') }
 function closeDrawer(){
   if (S.edDirty && $('#drawer').classList.contains('on')){ ask('В файле есть несохранённые изменения. Закрыть без сохранения?').then(ok => { if (ok){ S.edDirty = false; closeDrawer() } }); return }
   S.edDirty = false; $('#drawer').classList.remove('on'); clearInterval(S.drTimer); S.drTimer = null;

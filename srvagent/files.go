@@ -127,6 +127,7 @@ type FileText struct {
 	Text   string    `json:"text,omitempty"`
 	Binary bool      `json:"binary,omitempty"`
 	TooBig bool      `json:"tooBig,omitempty"`
+	SQLite bool      `json:"sqlite,omitempty"` // база SQLite — открывается просмотром таблиц
 	Info   FileEntry `json:"info"`
 }
 
@@ -145,6 +146,10 @@ func ReadText(p string) (FileText, error) {
 	ft := FileText{Path: p, Info: entryOf(filepath.Dir(p), fi)}
 	if !fi.Mode().IsRegular() {
 		ft.Binary = true
+		return ft, nil
+	}
+	if sqlIsDB(p) {
+		ft.SQLite, ft.Binary = true, true
 		return ft, nil
 	}
 	if fi.Size() > fileReadMax {

@@ -82,6 +82,7 @@ async function fsOpen(p){
   try { f = await api('api/fs/read?path=' + encodeURIComponent(p)) } catch (e) { $('#dr-b').innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
   const dl = `<a class="btn sm" href="api/fs/download?path=${encodeURIComponent(p)}" download>Скачать</a>`;
   const info = `<span class="mute mono" style="font-size:12px">${fB(f.info.size)} · ${esc(f.info.mode)} · ${esc(f.info.owner)}:${esc(f.info.group)} · ${new Date(f.info.mtime).toLocaleString('ru-RU')}</span>`;
+  if (f.sqlite){ dbOpen(p, info); return }
   if (f.binary || f.tooBig){
     $('#dr-b').innerHTML = `<div class="tools">${info}<span class="sp"></span>${dl}</div><div class="card empty">${f.tooBig ? 'Файл больше 4 МБ — откройте его скачиванием' : 'Двоичный файл — только скачать'}</div>`;
     return;
