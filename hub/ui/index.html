@@ -27,6 +27,7 @@
       <button data-pin="import" id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">⇩ Импорт серверов</button>
       <button data-pin="mesh" id="meshBtn" title="открываются ли VPN- и SSH-порты серверов друг с друга и с этого компьютера — видно блокировки">⇄ Связность VPN</button>
       <button data-pin="audit" id="auditBtn" title="проверка безопасности всех серверов: SSH, fail2ban, файрвол, открытые базы, обновления, пользователи">⚑ Аудит безопасности</button>
+      <button data-pin="vpn" onclick="location.hash='#/vpn'" title="клиенты xray / 3x-ui со всех серверов: у кого истекает срок, кончается лимит, кто подключён с нескольких адресов, кто неактивен">◎ Клиенты VPN</button>
       <button data-pin="security" onclick="location.hash='#/security'" title="все серверы: кому нужна перезагрузка, обновления безопасности с CVE, SSH-ключи — где стоят и когда ими входили">⚿ Безопасность парка</button>
       <button data-pin="stats" onclick="location.hash='#/stats'" title="рекорды: пик трафика всех серверов, больше всего за сутки, пики каждого сервера">∑ Статистика</button>
       <button data-pin="status" onclick="location.hash='#/status'" title="работал ли каждый сервер — по дням за месяц">▥ Доступность</button>
@@ -160,6 +161,14 @@
       <div class="seg" id="up-per"></div><button class="btn sm" id="up-share" title="картинка: имена, полоски и проценты, без адресов">Поделиться</button><button class="btn sm" id="up-png">Картинка</button></div>
     <div class="card"><div class="mute" id="up-sum" style="font-size:13px;margin-bottom:8px"></div><div id="up-list" class="up-list"><div class="empty">загрузка…</div></div></div>
     <div class="mute st-note">Простой — промежуток дольше 5 минут, когда агент не записал ни одной точки (агент пишет их и при выключенном компьютере, хаб забирает их при подключении). Короткие пропуски — перезапуск агента или хаба — не считаются. Серое — нет данных: агента тогда ещё не было.</div>
+  </section>
+
+  <section id="vpn">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 style="margin:0;font-size:17px">Клиенты VPN</h2><input id="vp-q" type="search" placeholder="клиент, сервер, входящий" style="width:220px"><span class="sp"></span><button class="btn sm" onclick="vpnLoad()">↻</button></div>
+    <div class="mute" id="vp-sum" style="font-size:13px;margin-bottom:8px"></div>
+    <div class="seg vp-f" id="vp-f"></div>
+    <div class="card"><div class="tw" id="vp-list"><div class="empty">загрузка…</div></div></div>
+    <div class="mute st-note">Срок, лимит и «был в сети» — из 3x-ui; «сегодня» и «за месяц» агент считает сам. «3+ IP» — одновременно подключённые адреса: ключ, похоже, передали другим. Изменить клиента — на вкладке «3x-ui» сервера.</div>
   </section>
 
   <section id="security">

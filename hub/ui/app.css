@@ -120,7 +120,7 @@ body.srvmode main{padding:0;max-width:none}
 #frame{flex:1;border:0;width:100%;background:var(--bg)}
 /* страницы «Команды» и «Поиск» */
 #cmd,#search,#fleet,#settings{display:none}
-body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash,body.secmode #dash{display:none}
+body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash,body.secmode #dash,body.vpnmode #dash{display:none}
 #events{display:none}body.eventsmode #events{display:block}
 body.settingsmode #settings{display:block}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
@@ -724,3 +724,13 @@ details.auth[open]>summary::before{content:"▾ "}
 .sf-kc{cursor:pointer;border:0}
 .sf-kbox{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--code);font-size:12.5px}
 .sf-cvl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-height:220px;overflow:auto}
+
+/* клиенты VPN */
+#vpn{display:none}body.vpnmode #vpn{display:block}
+.vp-f{flex-wrap:wrap;margin-bottom:10px}
+.vp-t td{vertical-align:top}
+.vp-t tr.dim td{opacity:.55}
+.vp-in{font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.vp-bar{height:3px;background:var(--line);border-radius:2px;margin-top:3px;width:120px;margin-left:auto}
+.vp-bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.vp-bar i.warn{background:var(--warn)}.vp-bar i.bad{background:var(--bad)}
