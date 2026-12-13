@@ -26,6 +26,7 @@ const NT_RULES = [
   ['mesh', 'блокировка VPN-порта', () => '<span class="mute">порт не открывается с одного сервера, а с других открывается</span>'],
   ['changes', 'изменения на сервере', () => '<span class="mute">новый SSH-ключ, пользователь, sudo, cron, порт наружу</span>'],
   ['f2b', 'всплеск банов fail2ban', r => `${ntNum('value', r.value)} адресов за час`],
+  ['forecast', 'прогноз: диск заполнится, память утекает', () => '<span class="mute">по истории за 1–2 недели: диск — за неделю до конца, память — ровный рост без откатов</span>'],
 ];
 function ntNum(field, v){ return `<input type="number" min="0" step="any" data-ntf="${field}" value="${v ?? ''}">` }
 let ntSet = null;

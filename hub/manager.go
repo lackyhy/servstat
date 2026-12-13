@@ -760,6 +760,7 @@ type Status struct {
 	HasPass  bool        `json:"hasPass,omitempty"` // сохранён пароль SSH
 	Ping     *PingSum    `json:"ping,omitempty"`
 	Geo      *SrvGeo     `json:"geo,omitempty"` // где стоит (по внешнему IP)
+	Forecast []Forecast  `json:"forecast,omitempty"`
 }
 
 func (n *Node) Status(s Server, agentVer string) Status {
@@ -859,6 +860,9 @@ func (m *Manager) Fleet() []Status {
 		}
 		st := n.Status(s, av)
 		st.Geo = m.geo.get(s.ID)
+		if st.Sum != nil {
+			st.Forecast = m.forecast(s.ID, st.Sum.NumCPU)
+		}
 		out = append(out, st)
 	}
 	return out

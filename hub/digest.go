@@ -152,6 +152,16 @@ func (n *Notifier) digestText(now time.Time) string {
 		}
 	}
 	sec("Сертификаты", cl)
+	var fl []string
+	for _, x := range st {
+		if x.Sum == nil {
+			continue
+		}
+		for _, f := range m.forecast(x.ID, x.Sum.NumCPU) {
+			fl = append(fl, "• "+html.EscapeString(x.Name)+": "+html.EscapeString(f.Text))
+		}
+	}
+	sec("Прогнозы", fl)
 
 	// скорость: замирания и медленные пары
 	if speeds != nil {

@@ -680,3 +680,5 @@ details.auth[open]>summary::before{content:"▾ "}
 .chdots{position:absolute;inset:0;pointer-events:none}
 .chdots i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;border:2px solid var(--panel);box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .mcell.unk{color:var(--dim);cursor:default}
+
+.tag.fc{color:var(--acc);border-color:rgba(90,169,255,.35);border-style:dashed}

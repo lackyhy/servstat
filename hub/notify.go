@@ -45,18 +45,19 @@ type NotifySettings struct {
 }
 
 var defaultRules = map[string]NRule{
-	"offline": {On: true, Minutes: 3},
-	"cpu":     {On: true, Value: 90, Minutes: 10},
-	"mem":     {On: true, Value: 92, Minutes: 10},
-	"disk":    {On: true, Value: 90},
-	"service": {On: true, Minutes: 2},
-	"cert":    {On: true, Value: 14},
-	"traffic": {On: true, Value: 90},
-	"loss":    {On: false, Value: 20, Minutes: 5},
-	"sshnew":  {On: true},
-	"f2b":     {On: false, Value: 50},
-	"changes": {On: true},
-	"mesh":    {On: true},
+	"offline":  {On: true, Minutes: 3},
+	"cpu":      {On: true, Value: 90, Minutes: 10},
+	"mem":      {On: true, Value: 92, Minutes: 10},
+	"disk":     {On: true, Value: 90},
+	"service":  {On: true, Minutes: 2},
+	"cert":     {On: true, Value: 14},
+	"traffic":  {On: true, Value: 90},
+	"loss":     {On: false, Value: 20, Minutes: 5},
+	"sshnew":   {On: true},
+	"f2b":      {On: false, Value: 50},
+	"changes":  {On: true},
+	"mesh":     {On: true},
+	"forecast": {On: true},
 }
 
 // важное — приходит и в тихие часы
@@ -388,6 +389,13 @@ func (n *Notifier) check() {
 			}
 			conds = append(conds, cond{key: s.ID + ":traffic", rule: "traffic", text: name + ": " + t, repeat: 24 * time.Hour})
 		}
+		if R["forecast"].On {
+			for _, f := range n.m.forecast(s.ID, x.NumCPU) {
+				if f.Level == "warn" || f.Kind == "mem" {
+					conds = append(conds, cond{key: s.ID + ":fc:" + f.Kind, rule: "forecast", text: name + ": прогноз — " + html.EscapeString(f.Text), repeat: 24 * time.Hour})
+				}
+			}
+		}
 		if r := R["loss"]; r.On && st.Ping != nil && st.Ping.Loss >= r.Value {
 			add("loss", "loss", fmt.Sprintf("потери пинга %.0f%%", st.Ping.Loss), min(r))
 		}
@@ -462,7 +470,7 @@ func (n *Notifier) apply(conds []cond, set NotifySettings, now time.Time) {
 		if rule == "offline" || rule == "disk" {
 			sp.level = "err"
 		}
-		if rule == "cert" || rule == "traffic" {
+		if rule == "cert" || rule == "traffic" || rule == "forecast" {
 			sp.repeat = 24 * time.Hour
 		}
 		if svc, ok := strings.CutPrefix(rest, "svc:"); ok {

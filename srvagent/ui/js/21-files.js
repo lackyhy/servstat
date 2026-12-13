@@ -86,19 +86,15 @@ async function fsOpen(p){
     $('#dr-b').innerHTML = `<div class="tools">${info}<span class="sp"></span>${dl}</div><div class="card empty">${f.tooBig ? 'Файл больше 4 МБ — откройте его скачиванием' : 'Двоичный файл — только скачать'}</div>`;
     return;
   }
-  $('#dr-b').innerHTML = `<div class="tools">${info}<span class="sp"></span><span class="mute" id="fs-st"></span>${dl}<button class="btn sm pri" id="fs-save">Сохранить</button></div>
-    <textarea id="fs-ed" spellcheck="false" autocomplete="off"></textarea>
-    <div class="mute" style="font-size:12px;margin-top:6px">Ctrl/Cmd+S — сохранить. Перед записью старая версия кладётся в /var/lib/srvagent/backups; права и владелец сохраняются.</div>`;
-  const ed = $('#fs-ed'); ed.value = f.text; let mtime = f.info.mtime; S.edDirty = false;
-  ed.addEventListener('input', () => { S.edDirty = true; $('#fs-st').textContent = 'есть изменения' });
-  ed.addEventListener('keydown', e => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save() }
-    if (e.key === 'Tab'){ e.preventDefault(); const a = ed.selectionStart; ed.setRangeText('\t', a, ed.selectionEnd, 'end'); S.edDirty = true }
-  });
+  $('#dr-b').innerHTML = `<div class="tools">${info}<span class="sp"></span><span class="mute" id="fs-st"></span>${dl}<button class="btn sm pri" id="fs-save" title="Ctrl/Cmd+S. Перед записью старая версия кладётся в /var/lib/srvagent/backups; права и владелец сохраняются">Сохранить</button></div><div id="fs-edbox"></div>`;
+  $('#drawer').classList.add('edw');
+  let mtime = f.info.mtime; S.edDirty = false;
   const save = async () => {
+    const ed = $('#fs-ed');
+    if (ED?.lang === 'json' && ED.perr && !await ask(`В JSON ошибка: ${ED.perr.msg}. Всё равно сохранить?`)) return;
     try { const r = await post('api/fs/write', {path: p, text: ed.value, mtime}); mtime = r.mtime; S.edDirty = false; $('#fs-st').textContent = 'сохранено ' + new Date().toLocaleTimeString('ru-RU'); toast('сохранено'); if (S.fs && fsParent(p) === S.fs.path) fsGo(S.fs.path) }
     catch (e) { toast(e.message, true) }
   };
+  edMount($('#fs-edbox'), {path: p, text: f.text, onSave: save});
   $('#fs-save').onclick = save;
-  ed.focus();
 }
