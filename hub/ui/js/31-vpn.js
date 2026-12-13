@@ -2,6 +2,7 @@
 let VP = null, vpF = store.get('vpn.f', 'attn'), vpQ = '', vpSort = store.get('vpn.sort', 'month');
 const DAY = 86400e3;
 async function vpnLoad(){
+  vcLoad();
   try { VP = await api('/api/vpnclients') } catch (e) { $('#vp-list').innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
   vpnDraw();
 }
@@ -49,3 +50,42 @@ document.addEventListener('click', e => {
   const s = e.target.closest('[data-vps]'); if (s && VP){ vpSort = s.dataset.vps; store.set('vpn.sort', vpSort); vpnDraw() }
 });
 document.addEventListener('input', e => { if (e.target.id === 'vp-q'){ vpQ = e.target.value.trim(); if (VP) vpnDraw() } });
+
+// ---------- проверка настоящим клиентом ----------
+let VC = null, vcTm = null;
+function vcServers(){ return (S.fleet?.servers || []).filter(s => !s.disabled && s.sum && (s.sum.caps || []).includes('vpncheck')) }
+async function vcLoad(){
+  try { VC = await api('/api/vpncheck') } catch { return }
+  vcDraw();
+  clearTimeout(vcTm);
+  if (VC.running && S.route.page === 'vpn') vcTm = setTimeout(vcLoad, 2000);
+}
+function vcDraw(){
+  const box = $('#vc'); if (!box || !VC) return;
+  const all = vcServers(), xr = all.filter(s => s.sum.xrayOnline != null || s.sum.xrayUsers);
+  const ru = all.find(s => s.geo?.cc === 'RU' && (s.sum.xrayOnline != null || s.sum.xrayUsers)) || all.find(s => s.geo?.cc === 'RU') || all[0];
+  const from = store.get('vc.from', ru?.id);
+  if (!$('#vc-from')){
+    box.innerHTML = `<div class="tools" style="margin:0 0 8px"><span>откуда</span><select id="vc-from"></select><span>куда</span><span id="vc-to" class="vc-to"></span><button class="btn pri sm" id="vc-go">Проверить</button><span id="vc-prog" class="mute"></span></div><div id="vc-res"></div>`;
+    $('#vc-go').onclick = async () => {
+      const to = [...document.querySelectorAll('#vc-to input:checked')].map(x => x.value);
+      if (!to.length) return toast('отметьте серверы, куда проверять', true);
+      try { await send('POST', '/api/vpncheck', {from: $('#vc-from').value, to}); vcLoad() } catch (e) { toast(e.message, true) }
+    };
+    $('#vc-from').onchange = e => { store.set('vc.from', e.target.value); vcDraw() };
+  }
+  const inputs = [...document.querySelectorAll('#vc-to input')];
+  $('#vc-from').innerHTML = all.map(s => `<option value="${s.id}" ${s.id === from ? 'selected' : ''}>${esc(s.name)}${s.geo?.cc ? ' · ' + esc(s.geo.cc) : ''}</option>`).join('');
+  const checked = new Set(inputs.length ? inputs.filter(x => x.checked).map(x => x.value) : xr.map(s => s.id));
+  $('#vc-to').innerHTML = xr.filter(s => s.id !== $('#vc-from').value).map(s => `<label><input type="checkbox" value="${s.id}" ${checked.has(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('');
+  $('#vc-go').disabled = VC.running;
+  $('#vc-prog').textContent = VC.running ? VC.progress : VC.t ? `последняя проверка ${fAgo(VC.t)}` : '';
+  const res = (VC.results || []).slice().sort((a, b) => a.fromName.localeCompare(b.fromName) || a.toName.localeCompare(b.toName));
+  $('#vc-res').innerHTML = res.length ? `<table class="stt-t vp-t"><thead><tr><th>Откуда → куда</th><th>Входящий</th><th>Результат</th><th class="n">задержка</th><th class="n">скорость</th><th>Выход в интернет</th></tr></thead><tbody>${res.map(r => `<tr>
+    <td>${esc(r.fromName)} → <a href="#/s/${r.to}/xray">${esc(r.toName)}</a></td>
+    <td>${r.tag ? `${esc(r.remark || r.tag)} <span class="mute">${esc(r.proto)}:${r.port}</span>` : '<span class="mute">—</span>'}</td>
+    <td>${r.ok ? '<span class="ok">работает</span>' : `<span class="bad" title="${esc(r.log || '')}">${esc(r.err || 'не работает')}</span>${(() => { const okFrom = res.filter(x => x.ok && x.to === r.to && x.tag === r.tag && x.from !== r.from).map(x => x.fromName); return okFrom.length ? `<div class="warn vp-in" style="max-width:none">из ${esc(okFrom.join(', '))} работает — похоже на блокировку на пути из ${esc(r.fromName)}</div>` : '' })()}`}</td>
+    <td class="n">${r.ms ? Math.round(r.ms) + ' мс' : ''}</td><td class="n">${r.mbps ? r.mbps.toFixed(r.mbps < 10 ? 1 : 0) + ' Мбит/с' : ''}</td>
+    <td>${r.exit ? (r.exitName ? esc(r.exitName) + (r.exitName !== r.toName ? ' <span class="mute">(цепочка)</span>' : '') : priv(r.exit)) + (r.loc ? ` <span class="mute">${esc(r.loc)}</span>` : '') : ''}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="mute">Ещё не проверяли. Проверка поднимает на сервере «откуда» временный xray-клиент с ключом одного из клиентов каждого входящего и открывает через него сайты — как настоящий пользователь. Минуту-две на сервер.</div>';
+}

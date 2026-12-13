@@ -734,3 +734,4 @@ details.auth[open]>summary::before{content:"▾ "}
 .vp-bar{height:3px;background:var(--line);border-radius:2px;margin-top:3px;width:120px;margin-left:auto}
 .vp-bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
 .vp-bar i.warn{background:var(--warn)}.vp-bar i.bad{background:var(--bad)}
+.vc-to{display:inline-flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px}.vc-to label{display:inline-flex;gap:4px;align-items:center}

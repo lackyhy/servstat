@@ -4,7 +4,6 @@ package main
 // SSH-ключи — где какой стоит, когда им входили, какие неизвестны; удаление ключа с сервера.
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -225,7 +224,7 @@ func (a *API) securityRoutes(mux *http.ServeMux) {
 			writeErr(w, 409, "это ключ этого компьютера — через него хаб подключается к серверам; удалить всё равно?")
 			return
 		}
-		resp, err := (&http.Client{Timeout: 60 * time.Second}).Post(fmt.Sprintf("http://127.0.0.1:%d/api/security/key/remove", srv.LocalPort), "application/json", bytes.NewReader(body))
+		resp, err := agentRaw(srv, "/api/security/key/remove", body, 60*time.Second)
 		if err != nil {
 			writeErr(w, 502, err.Error())
 			return

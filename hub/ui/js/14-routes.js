@@ -75,5 +75,6 @@ window.addEventListener('hashchange', () => mtabSync());
 function render(){
   renderHeader(); mtabSync();
   if (S.route.id) renderSrv(); else if (S.route.page === 'cmd') renderCmd(); else if (!S.route.page) renderDash();
+  else if (S.route.page === 'vpn' && S.fleet && VC && !$('#vc-from')?.options.length) vcDraw(); // список серверов пришёл позже
   else if (S.route.page === 'events' && S.fleet && !evState.named){ evState.named = true; evDraw() } // имена серверов пришли позже ленты
 }
