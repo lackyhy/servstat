@@ -5,24 +5,30 @@ function route(){
   if (m){
     const prev = S.route;
     S.route = {id: m[1], tab: m[2] || ''};
-    document.body.classList.add('srvmode'); document.body.classList.remove('cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode', 'statusmode');
+    document.body.classList.add('srvmode'); document.body.classList.remove('cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode', 'statusmode', 'statsmode');
     if (prev.id !== m[1] || (m[2] && prev.tab !== m[2])) $('#frame').src = `/s/${m[1]}/` + (m[2] ? '#' + m[2] : '');
     renderSrv();
   } else if (h === 'events' || h.startsWith('events/')){
     const id = h.split('/')[1] || null;
     S.route = {page: 'events', ev: id};
-    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'statusmode');
+    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'statusmode', 'statsmode');
     document.body.classList.add('eventsmode');
     $('#frame').src = 'about:blank';
     evOpen(id);
+  } else if (h === 'stats'){
+    S.route = {page: 'stats'};
+    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode', 'statusmode');
+    document.body.classList.add('statsmode');
+    $('#frame').src = 'about:blank';
+    statsLoad();
   } else if (h === 'status'){
     S.route = {page: 'status'};
-    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode');
+    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode', 'statsmode');
     document.body.classList.add('statusmode');
     $('#frame').src = 'about:blank';
     upLoad();
   } else if (h === 'cmd' || h === 'fleet' || h === 'settings' || h.startsWith('search')){
-    document.body.classList.remove('eventsmode', 'statusmode');
+    document.body.classList.remove('eventsmode', 'statusmode', 'statsmode');
     S.route = {page: h === 'cmd' ? 'cmd' : h === 'fleet' ? 'fleet' : h === 'settings' ? 'settings' : 'search'};
     document.body.classList.toggle('settingsmode', h === 'settings');
     if (h === 'settings') settingsLoad();
@@ -37,7 +43,7 @@ function route(){
     else { const q = decodeURIComponent(h.replace(/^search\/?/, '')); if (q && q !== S.searchQ) runSearch(q) }
   } else {
     S.route = {};
-    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode', 'statusmode');
+    document.body.classList.remove('srvmode', 'cmdmode', 'searchmode', 'fleetmode', 'settingsmode', 'eventsmode', 'statusmode', 'statsmode');
     $('#frame').src = 'about:blank';
     if (h === 'add'){ history.replaceState(null, '', '#/'); openEdit() }
     if (h === 'import'){ history.replaceState(null, '', '#/'); openImport() }

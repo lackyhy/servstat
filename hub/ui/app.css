@@ -120,7 +120,7 @@ body.srvmode main{padding:0;max-width:none}
 #frame{flex:1;border:0;width:100%;background:var(--bg)}
 /* страницы «Команды» и «Поиск» */
 #cmd,#search,#fleet,#settings{display:none}
-body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash{display:none}
+body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash{display:none}
 #events{display:none}body.eventsmode #events{display:block}
 body.settingsmode #settings{display:block}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
@@ -684,3 +684,24 @@ details.auth[open]>summary::before{content:"▾ "}
 .tag.fc{color:var(--acc);border-color:rgba(90,169,255,.35);border-style:dashed}
 .inc-cause{font-size:12px;color:var(--warn);margin-top:2px}
 .hb-t{width:100%;font-size:12px;margin:6px 0}.hb-t td{padding:4px 6px;border-top:1px solid var(--line)}.hb-t td:last-child{text-align:right;white-space:nowrap}
+
+/* статистика */
+#stats{display:none}body.statsmode #stats{display:block}
+.stt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:12px}
+.stt{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stt.acc{border-color:color-mix(in srgb,var(--acc) 50%,var(--line))}
+.stt-k{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mute)}
+.stt-v{font:600 26px/1.25 var(--mono);margin:4px 0 2px;color:var(--text)}
+.stt.acc .stt-v{color:var(--acc)}
+.stt-s{font-size:12px;color:var(--mute);line-height:1.45}
+.stt-bars{display:flex;align-items:flex-end;gap:3px;height:120px}
+.stt-bar{flex:1;height:100%;display:flex;align-items:flex-end}
+.stt-bar i{display:block;width:100%;background:color-mix(in srgb,var(--acc) 55%,transparent);border-radius:2px 2px 0 0}
+.stt-bar.best i{background:var(--acc)}
+.stt-bar:hover i{background:var(--acc)}
+.stt-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:4px}
+.stt-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.stt-t th{text-align:left;font-weight:500;color:var(--mute);padding:5px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.stt-t td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stt-t .n{text-align:right;font-family:var(--mono)}
+.stt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}

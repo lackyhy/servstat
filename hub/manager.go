@@ -370,6 +370,7 @@ func (m *Manager) StopAll() {
 		n.killTunnel()
 	}
 	m.metrics.saveAll()
+	recSave()
 	os.Remove(m.pidFile)
 }
 
@@ -675,6 +676,7 @@ func (n *Node) poll(s Server) {
 	}
 	n.sum, n.pollErr, n.lastOK, n.fails = sum, "", time.Now(), 0
 	n.m.metrics.feed(s.ID, sum, time.Now())
+	recFeed(s.ID, sum, time.Now())
 	if sum.Has("history") {
 		go n.m.metrics.backfillFrom(s.ID, s.LocalPort)
 	}

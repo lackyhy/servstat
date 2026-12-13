@@ -89,6 +89,7 @@ function openMore(){
     </div>
     <div class="msh-g">
       ${shItem('▥', 'Доступность по дням', "location.hash='#/status'")}
+      ${shItem('∑', 'Статистика и рекорды', "location.hash='#/stats'")}
       ${shItem('⚙', 'Настройки хаба', "location.hash='#/settings'")}
       ${shItem('⇩', 'Импорт серверов', 'openImport()')}
       ${shItem('⇪', 'Экспорт серверов', "$('#exportBtn').click()")}
