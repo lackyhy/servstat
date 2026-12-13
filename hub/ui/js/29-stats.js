@@ -4,6 +4,7 @@ const stWhen = t => t ? new Date(t).toLocaleString('ru-RU', {day: 'numeric', mon
 const stDay = d => d ? new Date(d + 'T12:00').toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'}) : '—';
 const stMon = d => d ? new Date(d + '-15T12:00').toLocaleDateString('ru-RU', {month: 'long', year: 'numeric'}) : '—';
 async function statsLoad(){
+  hmLoad();
   try { stData = await api('/api/stats') } catch (e) { $('#stt-tiles').innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
   statsDraw();
 }
@@ -47,3 +48,34 @@ function stBest(live, hist){
   const a = live?.v ? {v: live.v, at: live.at, live: true} : null, b = hist?.v ? {v: hist.v, at: hist.at, live: false} : null;
   return !a ? b : !b ? a : a.v >= b.v ? a : b;
 }
+
+// ---------- тепловая карта: день недели × час ----------
+const HM = {metric: store.get('hm.metric', 'net'), server: store.get('hm.server', ''), weeks: store.get('hm.weeks', 4)};
+const HM_DAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+const hmFmt = v => HM.metric === 'net' ? fBit(v) : HM.metric === 'load' ? v.toFixed(2) : v.toFixed(0) + '%';
+async function hmLoad(){
+  const box = $('#stt-hm'); if (!box) return;
+  const seg = (k, opts) => `<span class="seg">${opts.map(([v, t]) => `<button data-hm="${k}" data-v="${v}" class="${String(HM[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  $('#stt-hm-tools').innerHTML = seg('metric', [['net', 'Трафик'], ['cpu', 'CPU'], ['mem', 'Память'], ['load', 'LA']]) +
+    `<select id="hm-srv"><option value="">все серверы</option>${(S.fleet?.servers || []).map(s => `<option value="${s.id}" ${s.id === HM.server ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` +
+    seg('weeks', [[2, '2 нед'], [4, '4 нед'], [12, '3 мес']]);
+  $('#hm-srv').onchange = e => { HM.server = e.target.value; store.set('hm.server', HM.server); hmLoad() };
+  let d;
+  try { d = await api(`/api/heatmap?metric=${HM.metric}&server=${HM.server}&weeks=${HM.weeks}`) } catch (e) { box.innerHTML = `<div class="bad">${esc(e.message)}</div>`; return }
+  const vals = d.grid.flat().filter(v => v != null), mx = Math.max(...vals, 0), mn = Math.min(...vals, mx);
+  if (!vals.length){ box.innerHTML = '<div class="mute">нет истории за этот период</div>'; return }
+  const cell = (v, di, h) => {
+    if (v == null) return '<i class="hm-c none"></i>';
+    const k = mx > mn ? (v - mn) / (mx - mn) : 0;
+    return `<i class="hm-c" style="--k:${k.toFixed(3)}" title="${HM_DAYS[di]} ${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00 · в среднем ${hmFmt(v)}"></i>`;
+  };
+  const win = w => w ? `${HM_DAYS[w.Day]} ${String(w.Hour).padStart(2, '0')}:00–${String((w.Hour + 3) % 24).padStart(2, '0')}:00, в среднем ${hmFmt(w.V)}` : '—';
+  box.innerHTML = `<div class="hm"><div></div>${Array.from({length: 24}, (_, h) => `<b>${h % 3 ? '' : h}</b>`).join('')}
+    ${d.grid.map((row, di) => `<span>${HM_DAYS[di]}</span>${row.map((v, h) => cell(v, di, h)).join('')}`).join('')}</div>
+    <div class="hm-leg"><span>${hmFmt(mn)}</span><i></i><span>${hmFmt(mx)}</span></div>
+    <div class="stt-s" style="margin-top:6px">Тише всего: <b>${win(d.quiet)}</b> — удобное окно для перезагрузок и обслуживания.<br>Больше всего: <b>${win(d.busy)}</b>. Время — этого компьютера, по часовым средним за ${d.weeks} нед.</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hm]'); if (!b) return;
+  HM[b.dataset.hm] = b.dataset.hm === 'weeks' ? +b.dataset.v : b.dataset.v; store.set('hm.' + b.dataset.hm, HM[b.dataset.hm]); hmLoad();
+});

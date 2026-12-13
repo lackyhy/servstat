@@ -92,6 +92,7 @@ function openMore(){
       ${shItem('∑', 'Статистика и рекорды', "location.hash='#/stats'")}
       ${shItem('⚿', 'Безопасность парка', "location.hash='#/security'")}
       ${shItem('◎', 'Клиенты VPN всех серверов', "location.hash='#/vpn'")}
+      ${shItem('◇', 'Доступ к сервисам', "location.hash='#/reach'")}
       ${shItem('⚙', 'Настройки хаба', "location.hash='#/settings'")}
       ${shItem('⇩', 'Импорт серверов', 'openImport()')}
       ${shItem('⇪', 'Экспорт серверов', "$('#exportBtn').click()")}

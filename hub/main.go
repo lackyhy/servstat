@@ -19,7 +19,7 @@ import (
 //go:embed agents
 var agentsFS embed.FS
 
-const hubVersion = "1.0.36"
+const hubVersion = "1.0.38"
 
 func agentVersion() string {
 	b, err := agentsFS.ReadFile("agents/VERSION")
@@ -62,6 +62,7 @@ func main() {
 	recInit(dir)
 	knownInit(dir)
 	vpnChkInit(dir)
+	reachInit(dir)
 
 	host, _, err := net.SplitHostPort(*listen)
 	if err != nil {
@@ -99,7 +100,9 @@ func main() {
 	(&API{m: mgr}).securityRoutes(mux)
 	(&API{m: mgr}).vpnRoutes(mux)
 	(&API{m: mgr}).vpnCheckRoutes(mux)
+	(&API{m: mgr}).reachRoutes(mux)
 	go mgr.hbLoop()
+	go mgr.reachLoop()
 	initLAN(dir, mux)
 
 	log.Printf("servstat hub %s (агент %s): http://%s, данные: %s", hubVersion, agentVersion(), *listen, dir)

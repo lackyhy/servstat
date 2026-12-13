@@ -27,6 +27,7 @@
       <button data-pin="import" id="importBtn" title="добавить серверы по кодам servstat:… или из файла экспорта">⇩ Импорт серверов</button>
       <button data-pin="mesh" id="meshBtn" title="открываются ли VPN- и SSH-порты серверов друг с друга и с этого компьютера — видно блокировки">⇄ Связность VPN</button>
       <button data-pin="audit" id="auditBtn" title="проверка безопасности всех серверов: SSH, fail2ban, файрвол, открытые базы, обновления, пользователи">⚑ Аудит безопасности</button>
+      <button data-pin="reach" onclick="location.hash='#/reach'" title="открываются ли Telegram, YouTube, ChatGPT и другие сервисы с каждого сервера и где ломается: DNS, DPI, отказ сервиса">◇ Доступ к сервисам</button>
       <button data-pin="vpn" onclick="location.hash='#/vpn'" title="клиенты xray / 3x-ui со всех серверов: у кого истекает срок, кончается лимит, кто подключён с нескольких адресов, кто неактивен">◎ Клиенты VPN</button>
       <button data-pin="security" onclick="location.hash='#/security'" title="все серверы: кому нужна перезагрузка, обновления безопасности с CVE, SSH-ключи — где стоят и когда ими входили">⚿ Безопасность парка</button>
       <button data-pin="stats" onclick="location.hash='#/stats'" title="рекорды: пик трафика всех серверов, больше всего за сутки, пики каждого сервера">∑ Статистика</button>
@@ -163,6 +164,12 @@
     <div class="mute st-note">Простой — промежуток дольше 5 минут, когда агент не записал ни одной точки (агент пишет их и при выключенном компьютере, хаб забирает их при подключении). Короткие пропуски — перезапуск агента или хаба — не считаются. Серое — нет данных: агента тогда ещё не было.</div>
   </section>
 
+  <section id="reach">
+    <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 style="margin:0;font-size:17px">Доступ к сервисам</h2><span class="mute" id="rc-st" style="font-size:12px"></span><span class="bad" id="rc-err" style="font-size:12px"></span><span class="sp"></span><button class="btn sm" onclick="send('POST','/api/reach').then(()=>setTimeout(reachLoad,500)).catch(e=>toast(e.message,true))">Проверить</button></div>
+    <div class="card"><div class="tw" id="rc-m"><div class="empty">загрузка…</div></div></div>
+    <div class="mute st-note">С каждого сервера: открывается ли сервис и где ломается. DNS — имя не разрешается; заглушка — DNS подменяет адрес; TCP — нет соединения; DPI — тишина или сброс после TLS ClientHello; отказ — сервис сам не пускает (403/451) из этой страны или дата-центра. Наведите на ячейку — подробности и с какого момента так. Смены состояния пишутся в хронологию.</div>
+  </section>
+
   <section id="vpn">
     <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 style="margin:0;font-size:17px">Клиенты VPN</h2><input id="vp-q" type="search" placeholder="клиент, сервер, входящий" style="width:220px"><span class="sp"></span><button class="btn sm" onclick="vpnLoad()">↻</button></div>
     <div class="mute" id="vp-sum" style="font-size:13px;margin-bottom:8px"></div>
@@ -184,6 +191,7 @@
     <div class="tools"><a class="btn ghost" href="#/">← Все серверы</a><h2 style="margin:0;font-size:17px">Статистика</h2><span class="mute" id="stt-since" style="font-size:12px"></span><span class="sp"></span><button class="btn sm" onclick="statsLoad()">↻</button></div>
     <div class="stt-grid" id="stt-tiles"><div class="empty">загрузка…</div></div>
     <div class="card"><h3>Трафик всех серверов по дням, 30 дней</h3><div id="stt-days"></div></div>
+    <div class="card"><h3>Когда нагрузка: день недели × час</h3><div class="tools" id="stt-hm-tools" style="margin:0 0 10px"></div><div id="stt-hm"></div></div>
     <div class="card"><h3>Рекорды каждого сервера <span class="mute" style="font-weight:400;text-transform:none;letter-spacing:0">наведите на значение — когда это было</span></h3><div class="tw" id="stt-srv"></div></div>
     <div class="card"><h3>Инциденты за 30 дней</h3><div id="stt-inc"></div></div>
   </section>

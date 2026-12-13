@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -339,7 +340,101 @@ func (m *Manager) statsJSON(now time.Time) map[string]any {
 }
 
 func (a *API) statsRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/heatmap", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		metric := q.Get("metric")
+		if metric != "cpu" && metric != "mem" && metric != "load" {
+			metric = "net"
+		}
+		weeks := 4
+		if n, err := strconv.Atoi(q.Get("weeks")); err == nil && n >= 1 && n <= 52 {
+			weeks = n
+		}
+		writeJSON(w, a.m.heatmap(metric, q.Get("server"), weeks, time.Now()))
+	})
 	mux.HandleFunc("GET /api/stats", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, a.m.statsJSON(time.Now()))
 	})
+}
+
+// heatmap — средняя нагрузка по дню недели и часу за последние недели: когда парк спит, когда занят.
+// metric: net (приём+отдача, байт/с), cpu (%), mem (%), load. server: id или "" — все вместе
+// (трафик складывается, остальное усредняется).
+func (m *Manager) heatmap(metric, server string, weeks int, now time.Time) map[string]any {
+	idx := map[string]int{"cpu": 1, "mem": 2, "load": 6}[metric]
+	from := now.AddDate(0, 0, -7*weeks).UnixMilli()
+	byT := map[int64][2]float64{} // час → сумма, сколько серверов
+	for _, s := range m.store.List() {
+		if server != "" && s.ID != server {
+			continue
+		}
+		sm := m.metrics.get(s.ID)
+		sm.mu.Lock()
+		for _, p := range sm.Hour {
+			t := int64(p[0])
+			if t < from {
+				continue
+			}
+			v := p[3] + p[4]
+			if idx > 0 {
+				v = p[idx]
+			}
+			x := byT[t]
+			byT[t] = [2]float64{x[0] + v, x[1] + 1}
+		}
+		sm.mu.Unlock()
+	}
+	var sum, cnt [7][24]float64
+	for t, x := range byT {
+		v := x[0]
+		if metric != "net" && x[1] > 0 {
+			v /= x[1]
+		}
+		tm := time.UnixMilli(t).In(now.Location())
+		d := (int(tm.Weekday()) + 6) % 7 // понедельник — 0
+		sum[d][tm.Hour()] += v
+		cnt[d][tm.Hour()]++
+	}
+	grid := make([][]*float64, 7)
+	for d := 0; d < 7; d++ {
+		grid[d] = make([]*float64, 24)
+		for h := 0; h < 24; h++ {
+			if cnt[d][h] > 0 {
+				v := sum[d][h] / cnt[d][h]
+				grid[d][h] = &v
+			}
+		}
+	}
+	// самое тихое и самое занятое окно в 3 часа (по всем дням: обычная неделя)
+	type win struct {
+		Day, Hour int
+		V         float64
+	}
+	var quiet, busy *win
+	for d := 0; d < 7; d++ {
+		for h := 0; h < 24; h++ {
+			s, n := 0.0, 0
+			for k := 0; k < 3; k++ {
+				dd, hh := d, h+k
+				if hh >= 24 {
+					dd, hh = (d+1)%7, hh-24
+				}
+				if g := grid[dd][hh]; g != nil {
+					s += *g
+					n++
+				}
+			}
+			if n < 3 {
+				continue
+			}
+			w := &win{d, h, s / 3}
+			if quiet == nil || w.V < quiet.V {
+				quiet = w
+			}
+			if busy == nil || w.V > busy.V {
+				busy = w
+			}
+		}
+	}
+	return map[string]any{"grid": grid, "quiet": quiet, "busy": busy, "weeks": weeks, "metric": metric, "points": len(byT)}
 }

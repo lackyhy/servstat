@@ -731,4 +731,4 @@ func features(xray bool) map[string]bool {
 const agentAPI = 2
 
 var agentCaps = []string{"history", "usage", "certs", "ipinfo", "domains", "xray", "xui", "files", "term", "backup", "ping",
-	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe", "probetls", "speed", "sentinel", "hubbackup", "sqlite", "security", "vpncheck"}
+	"svcorigin", "features", "jobs", "exec", "search", "snapshot", "audit", "probe", "probetls", "speed", "sentinel", "hubbackup", "sqlite", "security", "vpncheck", "reach"}

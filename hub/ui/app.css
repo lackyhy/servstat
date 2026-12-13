@@ -120,7 +120,7 @@ body.srvmode main{padding:0;max-width:none}
 #frame{flex:1;border:0;width:100%;background:var(--bg)}
 /* страницы «Команды» и «Поиск» */
 #cmd,#search,#fleet,#settings{display:none}
-body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash,body.secmode #dash,body.vpnmode #dash{display:none}
+body.cmdmode #dash,body.searchmode #dash,body.fleetmode #dash,body.settingsmode #dash,body.eventsmode #dash,body.statusmode #dash,body.statsmode #dash,body.secmode #dash,body.vpnmode #dash,body.reachmode #dash{display:none}
 #events{display:none}body.eventsmode #events{display:block}
 body.settingsmode #settings{display:block}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
@@ -735,3 +735,19 @@ details.auth[open]>summary::before{content:"▾ "}
 .vp-bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
 .vp-bar i.warn{background:var(--warn)}.vp-bar i.bad{background:var(--bad)}
 .vc-to{display:inline-flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px}.vc-to label{display:inline-flex;gap:4px;align-items:center}
+.hm{display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr));gap:2px;font-size:10.5px;color:var(--dim);align-items:center}
+.hm b{font-weight:400;text-align:left}
+.hm span{color:var(--mute);font-size:11.5px}
+.hm-c{display:block;height:22px;border-radius:3px;background:color-mix(in srgb,var(--acc) calc(8% + var(--k)*87%),var(--panel2))}
+.hm-c.none{background:transparent;border:1px dashed var(--line)}
+.hm-c:hover{outline:1px solid var(--text)}
+.hm-leg{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin-top:8px}
+.hm-leg i{width:140px;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 8%,var(--panel2)),var(--acc))}
+
+/* доступ к сервисам */
+#reach{display:none}body.reachmode #reach{display:block}
+.rc-t th.rc-h{text-align:center}
+.rc-c{text-align:center;font:12px var(--mono)}
+.rc-c i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.rc-c.ok i{background:var(--ok)}.rc-c.ok{color:var(--mute)}
+.rc-c.bad i{background:var(--bad)}.rc-c.bad{color:var(--bad)}
