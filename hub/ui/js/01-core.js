@@ -74,7 +74,7 @@ function uiDialog(msg, input, def){
     const bg = document.createElement('div');
     bg.className = 'askbg';
     const danger = /удал|убить|остановить|kill|stop|disable|reboot|перезагруз|закрыть|УДАЛИТЬ|ВНИМАНИЕ/i.test(msg);
-    bg.innerHTML = `<div class="askdlg" role="dialog" aria-modal="true"><div class="askmsg"></div>${input ? '<input type="text" class="askin" spellcheck="false" autocomplete="off">' : ''}
+    bg.innerHTML = `<div class="askdlg" role="dialog" aria-modal="true"><div class="askmsg"></div>${input ? `<input type="${input === 'password' ? 'password' : 'text'}" class="askin" spellcheck="false" autocomplete="off">` : ''}
       <div class="askfoot"><button class="btn askno">Отмена</button><button class="btn ${danger && !input ? 'danger' : 'pri'} askok">${input ? 'OK' : 'Да'}</button></div></div>`;
     bg.querySelector('.askmsg').textContent = msg;
     const inp = bg.querySelector('.askin');
@@ -92,3 +92,4 @@ function uiDialog(msg, input, def){
 }
 const ask = msg => uiDialog(msg, false);
 const askText = (msg, def) => uiDialog(msg, true, def);
+const askPass = msg => uiDialog(msg, 'password');

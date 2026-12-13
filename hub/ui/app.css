@@ -683,3 +683,4 @@ details.auth[open]>summary::before{content:"▾ "}
 
 .tag.fc{color:var(--acc);border-color:rgba(90,169,255,.35);border-style:dashed}
 .inc-cause{font-size:12px;color:var(--warn);margin-top:2px}
+.hb-t{width:100%;font-size:12px;margin:6px 0}.hb-t td{padding:4px 6px;border-top:1px solid var(--line)}.hb-t td:last-child{text-align:right;white-space:nowrap}

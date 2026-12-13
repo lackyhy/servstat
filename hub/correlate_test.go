@@ -13,7 +13,9 @@ func TestCorrelate(t *testing.T) {
 		"ru2": {CC: "RU", Country: "Россия", ISP: "R2"}, "fi": {CC: "FI", Country: "Финляндия", ISP: "F"},
 	}
 	g := func(id string) *SrvGeo { return geo[id] }
-	off := func(id string) *Incident { return &Incident{Rule: "offline", Server: id, Text: id + ": нет связи"} }
+	off := func(id string) *Incident {
+		return &Incident{Rule: "offline", Server: id, Text: id + ": нет связи"}
+	}
 	mesh := func(src, tgt string) *Incident {
 		return &Incident{Rule: "mesh", Server: tgt, Text: tgt + " с " + src, Meta: map[string]string{"srcId": src, "src": src}}
 	}

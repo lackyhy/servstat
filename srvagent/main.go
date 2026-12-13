@@ -85,6 +85,7 @@ func main() {
 	mux := http.NewServeMux()
 	serveUI(mux)
 	a.routes(mux)
+	hubBackupRoutes(mux)
 
 	log.Printf("srvagent %s: http://%s", version, *listen)
 	srv := &http.Server{Addr: *listen, Handler: guard(mux, loopback), ReadHeaderTimeout: 10 * time.Second}

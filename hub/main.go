@@ -39,6 +39,7 @@ func main() {
 	}
 	listen := flag.String("listen", "127.0.0.1:9400", "адрес веб-интерфейса хаба")
 	cfgDir := flag.String("data", "", "каталог данных (по умолчанию ~/Library/Application Support/servstat или ~/.config/servstat)")
+	restore := flag.String("restore", "", "восстановить данные хаба из резервной копии .ssb и выйти (пароль — SERVSTAT_BACKUP_PASS или с клавиатуры)")
 	flag.Parse()
 
 	dir := *cfgDir
@@ -52,7 +53,12 @@ func main() {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		log.Fatal(err)
 	}
+	if *restore != "" {
+		restoreMain(dir, *restore)
+		return
+	}
 	initSecrets(dir)
+	hbInit(dir)
 
 	host, _, err := net.SplitHostPort(*listen)
 	if err != nil {
@@ -85,6 +91,8 @@ func main() {
 	serveUI(mux)
 	(&API{m: mgr}).routes(mux)
 	(&API{m: mgr}).lanRoutes(mux)
+	(&API{m: mgr}).hubBackupRoutes(mux)
+	go mgr.hbLoop()
 	initLAN(dir, mux)
 
 	log.Printf("servstat hub %s (агент %s): http://%s, данные: %s", hubVersion, agentVersion(), *listen, dir)

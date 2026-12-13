@@ -22,7 +22,7 @@ async function settingsLoad(){
   $('#st-acc-pick').addEventListener('change', e => setCustom(e.target.value, true));
   $('#st-acc-hex').addEventListener('input', e => { let v = e.target.value.trim(); if (v && v[0] !== '#') v = '#' + v; if (/^#[0-9a-f]{6}$/i.test(v)){ $('#st-acc-pick').value = v; setCustom(v, true) } });
   $('#st-priv').checked = document.body.classList.contains('showpriv');
-  lanLoad();
+  lanLoad(); hbLoad();
   try {
     const [r, n] = await Promise.all([api('/api/settings'), api('/api/notify')]);
     stSet = r.settings;
@@ -109,3 +109,39 @@ async function lanPut(patch){
   try { lanSt = await send('PUT', '/api/lan', {enabled: s.enabled, port: s.port, user: s.user, ...patch}); lanDraw(); if (lanSt.err) toast(lanSt.err, true) } catch (e) { toast(e.message, true); lanDraw() }
 }
 $('#lan-on').onchange = e => lanPut({enabled: e.target.checked});
+
+// ---------- резервная копия хаба ----------
+async function hbLoad(srv){
+  let r; try { r = await api('/api/hubbackup' + (srv ? '?server=' + encodeURIComponent(srv) : '')) } catch (e) { $('#hb-st').textContent = e.message; return }
+  const c = r.cfg, sel = srv || c.server;
+  $('#hb-on').checked = c.on; $('#hb-time').value = c.time || '04:30';
+  $('#hb-srv').innerHTML = '<option value="">— выберите —</option>' + (S.fleet?.servers || []).map(s => `<option value="${s.id}"${s.id === sel ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  $('#hb-passst').innerHTML = r.hasPass ? '<span class="ok">задан</span> — оставьте поле пустым, чтобы не менять' : '<span class="warn">не задан</span>';
+  $('#hb-st').innerHTML = r.running ? 'делаю копию…' : c.last ? (c.lastErr ? `<span class="bad">последняя попытка ${fAgo(c.last)}: ${esc(c.lastErr)}</span>` : `<span class="ok">последняя копия ${fAgo(c.last)}</span>${c.lastSize ? ' · ' + fB(c.lastSize) : ''}`) : 'копий ещё не было';
+  const fs = r.remote?.files || [];
+  $('#hb-list').innerHTML = sel ? (r.remoteErr ? `<div class="mute st-note">копии на сервере: ${esc(r.remoteErr)}</div>` : fs.length ? `<table class="hb-t"><tbody>${fs.map(f => `<tr><td class="mono">${esc(f.name)}</td><td class="mute">${new Date(f.mtime).toLocaleString('ru-RU')}</td><td class="mute">${fB(f.size)}</td>
+    <td><a class="btn xs" href="/api/hubbackup/file?server=${encodeURIComponent(sel)}&name=${encodeURIComponent(f.name)}" download>Скачать</a> <button class="btn xs" data-hbres="${esc(f.name)}">Восстановить</button></td></tr>`).join('')}</tbody></table>` : '<div class="mute st-note">на этом сервере копий пока нет</div>') : '';
+}
+$('#hb-srv').onchange = e => hbLoad(e.target.value);
+$('#hb-save').onclick = async () => {
+  const pass = $('#hb-pass').value;
+  try { await send('POST', '/api/hubbackup', {on: $('#hb-on').checked, server: $('#hb-srv').value, time: $('#hb-time').value, pass: pass || null}); $('#hb-pass').value = ''; toast('сохранено'); hbLoad() } catch (e) { toast(e.message, true) }
+};
+$('#hb-now').onclick = async () => {
+  const b = $('#hb-now'); b.disabled = true; $('#hb-st').textContent = 'делаю копию…';
+  try { const r = await send('POST', '/api/hubbackup/now'); toast(`копия отправлена: ${fB(r.size)}`) } catch (e) { toast(e.message, true) }
+  b.disabled = false; hbLoad($('#hb-srv').value);
+};
+async function hbRestore(body, q){
+  const pass = await askPass('Пароль копии'); if (!pass) return;
+  if (!await ask('Заменить нынешние данные хаба данными из копии? Нынешние отложатся в папку before-restore-…, хаб перезапустится.')) return;
+  toast('проверяю копию…');
+  try {
+    const r = await api('/api/hubbackup/restore' + (q || ''), {method: 'POST', headers: {'X-Agent': '1', 'X-Backup-Pass': encodeURIComponent(pass)}, body});
+    toast(`копия верная (${r.files} файлов) — хаб перезапускается…`);
+    setTimeout(() => location.reload(), 6000);
+  } catch (e) { toast(e.message, true) }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-hbres]'); if (b) hbRestore(null, `?server=${encodeURIComponent($('#hb-srv').value)}&name=${encodeURIComponent(b.dataset.hbres)}`) });
+$('#hb-file').onclick = () => $('#hb-fin').click();
+$('#hb-fin').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) hbRestore(f) };

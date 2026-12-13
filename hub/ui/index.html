@@ -112,6 +112,15 @@
         <div class="st-row"><span>Автоматически</span><select id="st-bk"><option value="0">не делать</option><option value="6">раз в 6 ч</option><option value="12">раз в 12 ч</option><option value="24">раз в сутки</option><option value="72">раз в 3 дня</option><option value="168">раз в неделю</option></select></div>
         <div class="mute st-note">Новая версия сохраняется только при изменениях, до 100 версий на сервер. Посмотреть — «▤ Бэкапы» у сервера.</div>
       </div>
+      <div class="card" id="st-hb"><h3>Резервная копия хаба</h3>
+        <div class="st-row"><span>Каждый день</span><label><input type="checkbox" id="hb-on"> в <input type="time" id="hb-time" value="04:30" style="width:92px"> отправлять на сервер <select id="hb-srv"></select></label></div>
+        <div class="st-row"><span>Пароль копии</span><span><input type="password" id="hb-pass" placeholder="не короче 8 символов" autocomplete="new-password" style="width:220px"> <span class="mute" id="hb-passst"></span></span></div>
+        <div class="st-row"><span></span><span><button class="btn" id="hb-save">Сохранить</button> <button class="btn" id="hb-now">Сделать копию сейчас</button> <span id="hb-st" class="mute"></span></span></div>
+        <div class="mute st-note">В копии: серверы, настройки и уведомления, ключи и пароли SSH, история метрик, события, бэкапы конфигов (без логов). Шифруется паролем (AES-256) на этом компьютере — сервер хранит последние 7 копий и прочитать их не может. Без пароля копию не открыть — запишите его отдельно.</div>
+        <div id="hb-list"></div>
+        <div class="st-row"><span>Восстановить</span><span><button class="btn" id="hb-file">Из файла .ssb…</button><input type="file" id="hb-fin" accept=".ssb" hidden></span></div>
+        <div class="mute st-note">Нынешние данные хаба перед восстановлением откладываются в папку <code>before-restore-…</code> рядом с ними, затем хаб перезапускается. На новом компьютере: добавьте сервер с копиями, выберите его выше — появится список копий с кнопкой «Восстановить». Без интерфейса: <code>srvhub -restore файл.ssb</code>.</div>
+      </div>
       <div class="card"><h3>Серверы</h3>
         <div class="st-row"><span>Перенести на другой компьютер</span><span><button class="btn" id="st-exp">Экспорт…</button> <button class="btn" id="st-imp">Импорт…</button></span></div>
         <div class="st-row"><span>Список серверов</span><code id="st-srvfile" class="st-path"></code></div>
